@@ -1,0 +1,182 @@
+name: Go CI
+
+on:
+  workflow_call:
+    inputs:
+      go-version:
+        description: "Go version to use"
+        required: false
+        type: string
+        default: "stable"
+      run-fmt-check:
+        description: "Enforce gofmt formatting"
+        required: false
+        type: boolean
+        default: true
+      run-vet:
+        description: "Run go vet"
+        required: false
+        type: boolean
+        default: true
+      run-tests:
+        description: "Run go test ./..."
+        required: false
+        type: boolean
+        default: true
+      run-race:
+        description: "Run go test -race ./..."
+        required: false
+        type: boolean
+        default: true
+      run-lint:
+        description: "Run golangci-lint"
+        required: false
+        type: boolean
+        default: true
+      golangci-lint-version:
+        description: "golangci-lint version"
+        required: false
+        type: string
+        default: "latest"
+      run-vulncheck:
+        description: "Run govulncheck"
+        required: false
+        type: boolean
+        default: true
+      run-snapshot:
+        description: "Run goreleaser snapshot"
+        required: false
+        type: boolean
+        default: false
+      snapshot-args:
+        description: "Arguments for goreleaser snapshot"
+        required: false
+        type: string
+        default: "release --snapshot --clean --skip=sign"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Verify & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go-version }}
+          cache: true
+
+      - name: Verify go.mod
+        run: go mod verify
+
+      - name: Check code formatting (gofmt)
+        if: inputs.run-fmt-check
+        run: |
+          diffs=$(gofmt -l .)
+          if [ -n "$diffs" ]; then
+            echo "::error::Files not formatted according to gofmt:"
+            echo "$diffs"
+            exit 1
+          fi
+
+      - name: Run go vet
+        if: inputs.run-vet
+        run: go vet ./...
+
+      - name: Run unit tests
+        if: inputs.run-tests
+        run: go test ./...
+
+      - name: Run race detector tests
+        if: inputs.run-race
+        run: go test -race ./...
+
+  lint:
+    name: Golangci-lint
+    if: inputs.run-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go-version }}
+          cache: true
+
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: ${{ inputs.golangci-lint-version }}
+
+  vulncheck:
+    name: Govulncheck
+    if: inputs.run-vulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go-version }}
+          cache: true
+
+      - name: Install and run govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+
+  snapshot:
+    name: GoReleaser Snapshot
+    if: inputs.run-snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go-version }}
+          cache: true
+
+      - name: Download Syft for SBOM
+        uses: anchore/sbom-action/download-syft@v0
+
+      - name: Run GoReleaser Snapshot
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: latest
+          args: ${{ inputs.snapshot-args }}
+
+  quality:
+    name: Quality Gates
+    if: always()
+    needs: [test, lint, vulncheck, snapshot]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        shell: bash
+        run: |
+          for res in "${{ needs.test.result }}" "${{ needs.lint.result }}" "${{ needs.vulncheck.result }}" "${{ needs.snapshot.result }}"; do
+            if [[ "$res" == "failure" || "$res" == "cancelled" ]]; then
+              echo "::error::One or more Go quality checks failed."
+              exit 1
+            fi
+          done
+          echo "All Go quality gates passed."

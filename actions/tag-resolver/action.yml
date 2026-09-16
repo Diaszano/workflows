@@ -1,0 +1,38 @@
+name: "Release Tag Resolver"
+description: "Snapshots and resolves newly created semver release tags during semantic-release runs."
+
+inputs:
+  mode:
+    description: "Action mode: 'snapshot' (before release) or 'resolve' (after release)"
+    required: true
+  snapshot-file:
+    description: "Path to the temporary snapshot file"
+    required: false
+    default: "${{ runner.temp }}/release-tags-before.txt"
+  tag-pattern:
+    description: "Regex pattern for matching release tags (default: ^v[0-9]+.[0-9]+.[0-9]+$)"
+    required: false
+    default: "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+
+outputs:
+  published:
+    description: "'true' if a single new release tag was published, 'false' otherwise"
+    value: ${{ steps.resolve-step.outputs.published }}
+  version:
+    description: "The new version without 'v' prefix (e.g. 1.2.3)"
+    value: ${{ steps.resolve-step.outputs.version }}
+  tag:
+    description: "The full tag name (e.g. v1.2.3)"
+    value: ${{ steps.resolve-step.outputs.tag }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: resolve-step
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        SNAPSHOT_FILE: ${{ inputs.snapshot-file }}
+        TAG_PATTERN: ${{ inputs.tag-pattern }}
+      run: |
+        bash "${{ github.action_path }}/resolve-release-tag.sh" "$MODE" "$SNAPSHOT_FILE" "$GITHUB_OUTPUT"

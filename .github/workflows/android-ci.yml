@@ -1,0 +1,167 @@
+name: Android CI
+
+on:
+  workflow_call:
+    inputs:
+      java-version:
+        description: "Java JDK version"
+        required: false
+        type: string
+        default: "17"
+      java-distribution:
+        description: "Java distribution ('temurin', 'zulu', etc.)"
+        required: false
+        type: string
+        default: "temurin"
+      run-ktlint:
+        description: "Run ktlint check"
+        required: false
+        type: boolean
+        default: true
+      ktlint-command:
+        description: "Command for ktlint check"
+        required: false
+        type: string
+        default: "./gradlew ktlintCheck"
+      run-android-lint:
+        description: "Run Android lint"
+        required: false
+        type: boolean
+        default: true
+      android-lint-command:
+        description: "Command for Android lint"
+        required: false
+        type: string
+        default: "./gradlew :app:lintDebug"
+      run-unit-tests:
+        description: "Run unit tests"
+        required: false
+        type: boolean
+        default: true
+      unit-tests-command:
+        description: "Command for unit tests"
+        required: false
+        type: string
+        default: "./gradlew test"
+      run-assemble-debug:
+        description: "Assemble debug APK"
+        required: false
+        type: boolean
+        default: true
+      assemble-debug-command:
+        description: "Command to assemble debug APK"
+        required: false
+        type: string
+        default: "./gradlew :app:assembleDebug"
+      upload-apk:
+        description: "Upload debug APK artifact"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint & Format Check
+    if: inputs.run-ktlint || inputs.run-android-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ inputs.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: ${{ inputs.java-distribution }}
+          java-version: ${{ inputs.java-version }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+          validate-wrappers: false
+
+      - name: Run ktlint
+        if: inputs.run-ktlint
+        run: ${{ inputs.ktlint-command }}
+
+      - name: Run Android Lint
+        if: inputs.run-android-lint
+        run: ${{ inputs.android-lint-command }}
+
+      - name: Upload lint reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-reports
+          path: |
+            app/build/reports/lint-results-*.html
+            app/build/reports/ktlint/
+
+  test:
+    name: Unit Tests
+    if: inputs.run-unit-tests
+    needs: [lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ inputs.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: ${{ inputs.java-distribution }}
+          java-version: ${{ inputs.java-version }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+          validate-wrappers: false
+
+      - name: Run unit tests
+        run: ${{ inputs.unit-tests-command }}
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-reports
+          path: app/build/reports/tests/
+
+  build:
+    name: Assemble Debug
+    if: inputs.run-assemble-debug
+    needs: [test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ inputs.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: ${{ inputs.java-distribution }}
+          java-version: ${{ inputs.java-version }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+          validate-wrappers: false
+
+      - name: Build debug APK
+        run: ${{ inputs.assemble-debug-command }}
+
+      - name: Upload debug APK
+        if: inputs.upload-apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7

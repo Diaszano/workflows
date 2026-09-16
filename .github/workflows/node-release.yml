@@ -1,0 +1,158 @@
+name: Node.js Semantic Release
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: "Node.js version to use"
+        required: false
+        type: string
+        default: "24"
+      package-manager:
+        description: "Package manager ('npm', 'pnpm', 'yarn')"
+        required: false
+        type: string
+        default: "npm"
+      install-command:
+        description: "Command to install dependencies"
+        required: false
+        type: string
+        default: "npm ci"
+      publish-vsce:
+        description: "Whether to attempt VS Code marketplace publication if credentials exist"
+        required: false
+        type: boolean
+        default: false
+      vsix-package-path:
+        description: "Path or pattern of VSIX file to publish (supports {version} placeholder)"
+        required: false
+        type: string
+        default: ""
+      publish-npm:
+        description: "Whether to publish package to NPM registry"
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      VSCE_PAT:
+        required: false
+      NPM_TOKEN:
+        required: false
+    outputs:
+      published:
+        description: "'true' if a release was published, 'false' otherwise"
+        value: ${{ jobs.release.outputs.published }}
+      version:
+        description: "Published version number without 'v' prefix"
+        value: ${{ jobs.release.outputs.version }}
+      tag:
+        description: "Published tag name (e.g. v1.2.3)"
+        value: ${{ jobs.release.outputs.tag }}
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Semantic Release & Publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HAS_VSCE_PAT: ${{ secrets.VSCE_PAT != '' }}
+    outputs:
+      published: ${{ steps.resolve-tag.outputs.published }}
+      version: ${{ steps.resolve-tag.outputs.version }}
+      tag: ${{ steps.resolve-tag.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: ${{ inputs.package-manager }}
+
+      - name: Install dependencies
+        run: ${{ inputs.install-command }}
+
+      - name: Snapshot release tags
+        id: tag-snapshot
+        shell: bash
+        run: |
+          git tag --list | LC_ALL=C awk '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/' | LC_ALL=C sort -u > "$RUNNER_TEMP/release-tags-before.txt"
+
+      - name: Execute semantic-release
+        id: semantic-release
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npx semantic-release
+
+      - name: Report semantic-release execution status
+        if: steps.semantic-release.outcome == 'failure'
+        run: |
+          echo "::warning::semantic-release returned non-zero (may be transient GitHub API 5xx while posting PR comments). Downstream tag diff check will confirm if release occurred."
+
+      - name: Resolve published version
+        id: resolve-tag
+        shell: bash
+        run: |
+          SNAPSHOT_FILE="$RUNNER_TEMP/release-tags-before.txt"
+          CURRENT_TAGS="$(mktemp)"
+          trap 'rm -f "$CURRENT_TAGS"' EXIT
+          git tag --list | LC_ALL=C awk '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/' | LC_ALL=C sort -u > "$CURRENT_TAGS"
+          NEW_TAGS_OUTPUT="$(comm -13 "$SNAPSHOT_FILE" "$CURRENT_TAGS")"
+          NEW_TAGS=()
+          if [[ -n "$NEW_TAGS_OUTPUT" ]]; then
+            mapfile -t NEW_TAGS <<< "$NEW_TAGS_OUTPUT"
+          fi
+
+          case "${#NEW_TAGS[@]}" in
+            0)
+              echo "No new stable release tag detected."
+              echo "published=false" >> "$GITHUB_OUTPUT"
+              echo "version=" >> "$GITHUB_OUTPUT"
+              echo "tag=" >> "$GITHUB_OUTPUT"
+              ;;
+            1)
+              TAG="${NEW_TAGS[0]}"
+              VERSION="${TAG#v}"
+              echo "New release detected: $TAG ($VERSION)"
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+              echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Multiple new release tags detected: ${NEW_TAGS[*]}" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Publish to VS Code Marketplace
+        if: inputs.publish-vsce && steps.resolve-tag.outputs.published == 'true' && env.HAS_VSCE_PAT == 'true'
+        shell: bash
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          VERSION: ${{ steps.resolve-tag.outputs.version }}
+          PACKAGE_TEMPLATE: ${{ inputs.vsix-package-path }}
+        run: |
+          if [[ -n "$PACKAGE_TEMPLATE" ]]; then
+            PACKAGE_PATH="${PACKAGE_TEMPLATE//\{version\}/$VERSION}"
+          else
+            PACKAGE_PATH="$(ls *.vsix | head -n 1)"
+          fi
+          echo "Publishing VSIX: $PACKAGE_PATH"
+          npx vsce publish --packagePath "$PACKAGE_PATH"
+
+      - name: Report Marketplace skipped
+        if: inputs.publish-vsce && steps.resolve-tag.outputs.published == 'true' && env.HAS_VSCE_PAT != 'true'
+        run: echo "::notice::VSCE_PAT is not set; skipping VS Code Marketplace publishing."

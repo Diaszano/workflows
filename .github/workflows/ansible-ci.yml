@@ -1,0 +1,173 @@
+name: Ansible & Infrastructure CI
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: "Python version to use"
+        required: false
+        type: string
+        default: "3.11"
+      run-secret-scan:
+        description: "Run Gitleaks secret scanner"
+        required: false
+        type: boolean
+        default: true
+      run-yaml-check:
+        description: "Run YAML syntax validation"
+        required: false
+        type: boolean
+        default: true
+      run-shellcheck:
+        description: "Run ShellCheck on shell scripts"
+        required: false
+        type: boolean
+        default: true
+      run-ansible-syntax:
+        description: "Run syntax checks on Ansible playbooks"
+        required: false
+        type: boolean
+        default: true
+      playbooks-glob:
+        description: "Glob path for playbooks"
+        required: false
+        type: string
+        default: "playbooks/*.yml"
+      run-ansible-lint:
+        description: "Run ansible-lint"
+        required: false
+        type: boolean
+        default: true
+      mock-secrets-source:
+        description: "Optional mock secrets file to copy before validation"
+        required: false
+        type: string
+        default: ""
+      mock-secrets-target:
+        description: "Target location for mock secrets file"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Secret Scanning
+    if: inputs.run-secret-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+
+  yaml-validation:
+    name: YAML Syntax Validation
+    if: inputs.run-yaml-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Install PyYAML
+        run: pip install pyyaml
+
+      - name: Validate All YAML Files
+        run: |
+          python -c "
+          import yaml, glob, sys
+          errors = 0
+          for fpath in glob.glob('**/*.yml', recursive=True) + glob.glob('**/*.yaml', recursive=True):
+              if fpath.startswith('.github/') or 'templates/' in fpath:
+                  continue
+              try:
+                  with open(fpath, 'r') as f:
+                      list(yaml.safe_load_all(f))
+              except Exception as e:
+                  print(f'::error file={fpath}::YAML parse error: {e}')
+                  errors += 1
+          if errors > 0:
+              sys.exit(1)
+          print('All non-template YAML files successfully validated.')
+          "
+
+  shellcheck:
+    name: ShellCheck Scripts
+    if: inputs.run-shellcheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run ShellCheck
+        run: |
+          sudo apt-get update && sudo apt-get install -y shellcheck
+          sh_files=$(find . -type f \( -name "*.sh" -o -name "*.bash" \) ! -path "*/.*/*")
+          if [ -n "$sh_files" ]; then
+            shellcheck -x $sh_files
+          else
+            echo "No shell scripts found to lint."
+          fi
+
+  ansible-check:
+    name: Ansible Syntax & Lint
+    if: inputs.run-ansible-syntax || inputs.run-ansible-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Install Ansible, Collections & Linter
+        run: |
+          pip install "ansible-core>=2.15.0" "ansible-lint>=24.7.0"
+          ansible-galaxy collection install community.general community.docker ansible.posix community.crypto
+
+      - name: Prepare Mock Secrets
+        shell: bash
+        env:
+          SRC: ${{ inputs.mock-secrets-source }}
+          DEST: ${{ inputs.mock-secrets-target }}
+        run: |
+          if [[ -n "$SRC" && -n "$DEST" && -f "$SRC" ]]; then
+            echo "Copying mock secrets from $SRC to $DEST"
+            mkdir -p "$(dirname "$DEST")"
+            cp "$SRC" "$DEST"
+          fi
+
+      - name: Run Syntax Checks on Playbooks
+        if: inputs.run-ansible-syntax
+        shell: bash
+        run: |
+          for playbook in ${{ inputs.playbooks-glob }}; do
+            if [[ -f "$playbook" ]]; then
+              echo "Checking syntax: ${playbook}"
+              ansible-playbook "${playbook}" --syntax-check
+            fi
+          done
+
+      - name: Run Ansible Lint
+        if: inputs.run-ansible-lint
+        run: |
+          ansible-lint ${{ inputs.playbooks-glob }}

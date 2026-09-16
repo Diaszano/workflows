@@ -1,0 +1,103 @@
+name: Plugin & Marketplace Validator
+
+on:
+  workflow_call:
+    inputs:
+      categories-glob:
+        description: "Glob for category plugin.json manifests"
+        required: false
+        type: string
+        default: "categories/*/.claude-plugin/plugin.json"
+      marketplace-file:
+        description: "Path to marketplace.json manifest"
+        required: false
+        type: string
+        default: ".claude-plugin/marketplace.json"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-plugin-versions:
+    name: Validate Plugin Versions & Marketplace Sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate category version bumps and marketplace sync
+        shell: bash
+        env:
+          MARKETPLACE_FILE: ${{ inputs.marketplace-file }}
+          CATEGORIES_GLOB: ${{ inputs.categories-glob }}
+        run: |
+          set -euo pipefail
+
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE_SHA="${{ github.event.before }}"
+          fi
+
+          if [ -z "${BASE_SHA}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+            BASE_SHA="$(git rev-list --max-parents=0 HEAD)"
+          fi
+
+          echo "Comparing HEAD with base SHA: ${BASE_SHA}"
+          CHANGED_FILES="$(git diff --name-only "${BASE_SHA}"...HEAD)"
+          FAIL=0
+
+          shopt -s nullglob
+          for plugin_json in $CATEGORIES_GLOB; do
+            category_dir="$(dirname "$(dirname "${plugin_json}")")"
+
+            if echo "${CHANGED_FILES}" | grep -Eq "^${category_dir}/.*\.md$"; then
+              if git cat-file -e "${BASE_SHA}:${plugin_json}" 2>/dev/null; then
+                old_version="$(git show "${BASE_SHA}:${plugin_json}" | sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
+                new_version="$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "${plugin_json}" | head -n1)"
+
+                if [ "${old_version}" = "${new_version}" ]; then
+                  echo "::error file=${plugin_json}::Markdown changed under ${category_dir}, but plugin version was not bumped (still ${new_version})."
+                  FAIL=1
+                fi
+              fi
+            fi
+          done
+
+          if [[ ! -f "$MARKETPLACE_FILE" ]]; then
+            echo "::error::Marketplace file $MARKETPLACE_FILE not found."
+            exit 1
+          fi
+
+          for plugin_json in $CATEGORIES_GLOB; do
+            plugin_name="$(sed -n 's/.*"name":[[:space:]]*"\([^"]*\)".*/\1/p' "${plugin_json}" | head -n1)"
+            category_version="$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "${plugin_json}" | head -n1)"
+
+            marketplace_version="$(
+              awk -v target="${plugin_name}" '
+                $0 ~ "\"name\": \"" target "\"" { in_plugin = 1; next }
+                in_plugin && $0 ~ "\"version\":" {
+                  gsub(/[, "]/, "", $2)
+                  print $2
+                  exit
+                }
+                in_plugin && $0 ~ "}" { in_plugin = 0 }
+              ' "$MARKETPLACE_FILE"
+            )"
+
+            if [ -z "${marketplace_version}" ]; then
+              echo "::error file=${MARKETPLACE_FILE}::Could not find plugin ${plugin_name} in marketplace manifest."
+              FAIL=1
+            elif [ "${marketplace_version}" != "${category_version}" ]; then
+              echo "::error file=${MARKETPLACE_FILE}::Version mismatch for ${plugin_name}: marketplace=${marketplace_version}, category=${category_version}."
+              FAIL=1
+            fi
+          done
+
+          if [ "${FAIL}" -ne 0 ]; then
+            exit 1
+          fi
+          echo "All plugin versions and marketplace entries are synchronized and bumped."
