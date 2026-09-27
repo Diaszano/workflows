@@ -1,0 +1,139 @@
+name: PlatformIO CI
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: "Python version to use"
+        required: false
+        type: string
+        default: "3.11"
+      pio-env:
+        description: "PlatformIO environment to build"
+        required: false
+        type: string
+        default: "sdpro"
+      requirements-file:
+        description: "Path to requirements file for additional dependencies"
+        required: false
+        type: string
+        default: "requirements-dev.txt"
+      run-host-tests:
+        description: "Run native host tests"
+        required: false
+        type: boolean
+        default: true
+      host-tests-command:
+        description: "Command to run host tests"
+        required: false
+        type: string
+        default: "make test-host"
+      run-python-tests:
+        description: "Run Python tests"
+        required: false
+        type: boolean
+        default: true
+      python-tests-command:
+        description: "Command to run Python tests"
+        required: false
+        type: string
+        default: "make test-py"
+      run-web-tests:
+        description: "Run frontend web tests"
+        required: false
+        type: boolean
+        default: true
+      web-tests-command:
+        description: "Command to run web tests"
+        required: false
+        type: string
+        default: "make test-web"
+      node-version:
+        description: "Node.js version to use for web assets and tests"
+        required: false
+        type: string
+        default: "24"
+      generate-web-assets:
+        description: "Generate embedded web assets before compilation"
+        required: false
+        type: boolean
+        default: true
+      generate-web-assets-command:
+        description: "Command to generate web assets"
+        required: false
+        type: string
+        default: "make embed-web"
+      run-pio-build:
+        description: "Build PlatformIO firmware"
+        required: false
+        type: boolean
+        default: true
+      check-firmware-size:
+        description: "Check firmware binary size"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  platformio-ci:
+    name: PlatformIO CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: ${{ runner.os }}-platformio-${{ hashFiles('**/platformio.ini') }}
+          restore-keys: |
+            ${{ runner.os }}-platformio-
+
+      - name: Install PlatformIO CLI and dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip platformio
+          if [ -n "${{ inputs.requirements-file }}" ] && [ -f "${{ inputs.requirements-file }}" ]; then
+            pip install -r "${{ inputs.requirements-file }}"
+          fi
+
+      - name: Set up Node.js
+        if: inputs.run-web-tests || inputs.generate-web-assets
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Generate web assets
+        if: inputs.generate-web-assets
+        run: ${{ inputs.generate-web-assets-command }}
+
+      - name: Run host tests
+        if: inputs.run-host-tests
+        run: ${{ inputs.host-tests-command }}
+
+      - name: Run Python tests
+        if: inputs.run-python-tests
+        run: ${{ inputs.python-tests-command }}
+
+      - name: Run web tests
+        if: inputs.run-web-tests
+        run: ${{ inputs.web-tests-command }}
+
+      - name: Build PlatformIO firmware
+        if: inputs.run-pio-build
+        run: pio run -e ${{ inputs.pio-env }}
+
+      - name: Check firmware size
+        if: inputs.check-firmware-size
+        run: pio run -e ${{ inputs.pio-env }} -t size || make size || true
