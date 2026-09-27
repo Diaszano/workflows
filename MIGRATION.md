@@ -384,6 +384,156 @@ jobs:
 
 ---
 
+## 7. `beartop` (Desktop App Tauri 2.0 + Rust + Vite)
+
+Aplicação desktop construída com Tauri 2.0, Rust, Vite e Tailwind CSS.
+
+### 🔹 Novo `.github/workflows/ci.yml`
+```yaml
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tauri-ci:
+    uses: Diaszano/workflows/.github/workflows/tauri-ci.yml@main
+    with:
+      runner-os: "ubuntu-latest"
+      node-version: "24"
+      package-manager: "npm"
+      rust-toolchain: "stable"
+      src-tauri-path: "src-tauri"
+      run-rustfmt: true
+      run-clippy: true
+      run-tests: true
+      run-frontend-build: true
+      frontend-build-command: "npm run build"
+      run-tauri-build: true
+      tauri-build-command: "npx tauri build --no-bundle"
+```
+
+---
+
+## 8. `sdpro` (Firmware ESP8266 + PlatformIO + C++17 + Python + Web)
+
+Firmware embarcado para ESP8266 com suíte de testes de host em C++17, testes Python, geração de headers Web e compilação PlatformIO.
+
+### 🔹 Novo `.github/workflows/ci.yml`
+```yaml
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  platformio-ci:
+    uses: Diaszano/workflows/.github/workflows/platformio-ci.yml@main
+    with:
+      python-version: "3.11"
+      pio-env: "sdpro"
+      requirements-file: "requirements-dev.txt"
+      run-host-tests: true
+      host-tests-command: "make test-host"
+      run-python-tests: true
+      python-tests-command: "make test-py"
+      run-web-tests: true
+      web-tests-command: "make test-web"
+      node-version: "24"
+      generate-web-assets: true
+      generate-web-assets-command: "make embed-web"
+      run-pio-build: true
+      check-firmware-size: true
+```
+
+---
+
+## 9. `NerdFonts` (Shell Scripts & Pre-commit Hooks)
+
+Repositório de automação e manipulação de fontes com ganchos de Pre-commit, ShellCheck e shfmt.
+
+### 🔹 Novo `.github/workflows/ci.yml`
+```yaml
+name: CI
+
+on:
+  push:
+    branches: [main, dev, master]
+  pull_request:
+    branches: [main, dev, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pre-commit:
+    uses: Diaszano/workflows/.github/workflows/pre-commit-ci.yml@main
+    with:
+      python-version: "3.11"
+      config-file: ".pre-commit-config.yaml"
+      install-extra-tools: true
+      run-all-files: true
+```
+
+---
+
+## 10. `awesome-codex-agents` (Catálogo de Agentes Codex & CLI Installer)
+
+Substitui o pipeline anterior de 82 linhas por uma chamada concisa do `agent-validator.yml`, validando frontmatter YAML, links locais no `README.md` e testando o script instalador.
+
+### 🔹 Novo `.github/workflows/validate-agents.yml`
+```yaml
+name: Validate Codex Agents
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    uses: Diaszano/workflows/.github/workflows/agent-validator.yml@main
+    with:
+      python-version: "3.11"
+      categories-dir: "categories"
+      min-agent-count: 158
+      validate-frontmatter: true
+      validate-readme-links: true
+      test-installer-script: true
+      installer-script-path: "./install-agents.sh"
+```
+
+---
+
 ## 💡 Próximos Passos Sugeridos
 
 1. **Commit e Push deste Repositório**:
@@ -391,4 +541,4 @@ jobs:
 2. **Tag de Release Inicial**:
    Gere uma tag `v1.0.0` e release no GitHub se preferir pinar os repositórios em `@v1` em vez de `@main`.
 3. **Migração Gradual**:
-   Comece migrando repositórios menores (ex: `awesome-antigravity-skills` e `awesome-opencode-agents`), depois migre `modbear`/`bufbear` e por fim `watchman` e `bearm`.
+   Comece migrando repositórios menores (ex: `awesome-antigravity-skills`, `awesome-opencode-agents`, `awesome-codex-agents` e `NerdFonts`), depois migre `modbear`/`bufbear`, `beartop`, `sdpro` e por fim `watchman` e `bearm`.

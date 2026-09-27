@@ -41,6 +41,10 @@ flowchart TD
         awesome["awesome-* (Agents & Skills)"]
         opi["orange-pi-zero-3 (Ansible)"]
         pratoo["pratoo (Android)"]
+        beartop["beartop (Tauri 2.0 / Rust)"]
+        sdpro["sdpro (PlatformIO / ESP8266)"]
+        nerdfonts["NerdFonts (Pre-commit / Shell)"]
+        codex["awesome-codex-agents (Agent Validator)"]
     end
 
     subgraph CentralWorkflows["Diaszano/workflows (.github/workflows/)"]
@@ -56,6 +60,10 @@ flowchart TD
         W_MKT["plugin-marketplace-check.yml"]
         W_ANS["ansible-ci.yml"]
         W_AND["android-ci.yml"]
+        W_TAURI["tauri-ci.yml"]
+        W_PIO["platformio-ci.yml"]
+        W_PRECOMMIT["pre-commit-ci.yml"]
+        W_AGENT["agent-validator.yml"]
     end
 
     subgraph Actions["Composite Actions (actions/)"]
@@ -80,6 +88,11 @@ flowchart TD
     awesome -->|uses| W_MKT
     opi -->|uses| W_ANS
     pratoo -->|uses| W_AND
+
+    beartop -->|uses| W_TAURI
+    sdpro -->|uses| W_PIO
+    nerdfonts -->|uses| W_PRECOMMIT
+    codex -->|uses| W_AGENT
 
     W_COMMIT -.->|embeds| A_BRANCH
     W_COMMIT -.->|embeds| A_COMMIT
@@ -250,6 +263,94 @@ Pipeline de integração contínua para aplicações Android baseadas em Gradle.
   - `run-ktlint`, `run-android-lint`, `run-unit-tests`, `run-assemble-debug`, `upload-apk` (default: `true`).
   - Comandos customizáveis para cada fase.
 
+### 3.13 `tauri-ci.yml`
+Pipeline de integração contínua para aplicações desktop baseadas em Tauri 2.0 (Rust + Frontend Web/Vite).
+- **Trigger Suportado:** `workflow_call`.
+- **Permissões Mínimas:** `contents: read`.
+- **Timeout:** 30 minutos.
+- **Inputs:**
+  - `runner-os` (string, opcional, default: `"ubuntu-latest"`): Sistema operacional do runner.
+  - `node-version` (string, opcional, default: `"24"`): Versão do runtime Node.js.
+  - `package-manager` (string, opcional, default: `"npm"`): Gerenciador de pacotes frontend (`npm`, `pnpm`, `yarn`).
+  - `rust-toolchain` (string, opcional, default: `"stable"`): Versão da toolchain Rust.
+  - `src-tauri-path` (string, opcional, default: `"src-tauri"`): Caminho para o diretório Tauri contendo o `Cargo.toml`.
+  - `system-dependencies` (string, opcional, default: `"libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev"`): Pacotes de sistema APT instalados no Linux.
+  - `run-rustfmt` (boolean, opcional, default: `true`): Valida formatação de código Rust via `cargo fmt`.
+  - `run-clippy` (boolean, opcional, default: `true`): Executa o linter Rust via `cargo clippy`.
+  - `run-tests` (boolean, opcional, default: `true`): Executa testes Rust via `cargo test`.
+  - `run-frontend-build` (boolean, opcional, default: `true`): Habilita compilação dos assets frontend.
+  - `frontend-build-command` (string, opcional, default: `"npm run build"`): Comando para construção dos assets frontend.
+  - `run-tauri-build` (boolean, opcional, default: `true`): Executa compilação do binário Tauri via `tauri-build-command`.
+  - `tauri-build-command` (string, opcional, default: `"npx tauri build --no-bundle"`): Comando de build da aplicação Tauri.
+- **Comportamento & Caching:**
+  - Instala dependências de sistema Linux necessárias para WebKitGTK e AppIndicator.
+  - Configura Node.js com cache nativo (`npm`, `pnpm`, `yarn`) e instala dependências de forma idempotente (`npm ci`, `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`).
+  - Configura a toolchain Rust via `dtolnay/rust-toolchain` com os componentes `rustfmt` e `clippy`.
+  - Habilita cache de dependências e compilação Rust via `Swatinem/rust-cache@v2`.
+  - Executa verificações de formato (`cargo fmt --check`), lint (`cargo clippy -D warnings`), testes (`cargo test`), build dos assets web e validação de compilação da aplicação Tauri (`--no-bundle`).
+
+### 3.14 `platformio-ci.yml`
+Pipeline de integração contínua para firmware embarcado (PlatformIO, ESP8266/ESP32, C++17, testes Python e Web).
+- **Trigger Suportado:** `workflow_call`.
+- **Permissões Mínimas:** `contents: read`.
+- **Timeout:** 30 minutos.
+- **Inputs:**
+  - `python-version` (string, opcional, default: `"3.11"`): Versão do Python.
+  - `pio-env` (string, opcional, default: `"sdpro"`): Ambiente de compilação definido no `platformio.ini`.
+  - `requirements-file` (string, opcional, default: `"requirements-dev.txt"`): Arquivo de dependências Python adicionais.
+  - `run-host-tests` (boolean, opcional, default: `true`): Habilita execução de testes unitários no host (C++17).
+  - `host-tests-command` (string, opcional, default: `"make test-host"`): Comando para testes unitários de host.
+  - `run-python-tests` (boolean, opcional, default: `true`): Habilita execução de testes em Python.
+  - `python-tests-command` (string, opcional, default: `"make test-py"`): Comando para testes Python.
+  - `run-web-tests` (boolean, opcional, default: `true`): Habilita testes de interface web embutida.
+  - `web-tests-command` (string, opcional, default: `"make test-web"`): Comando para testes web.
+  - `node-version` (string, opcional, default: `"24"`): Versão do Node.js para os testes ou geração web.
+  - `generate-web-assets` (boolean, opcional, default: `true`): Habilita geração/incorporação de assets web no firmware.
+  - `generate-web-assets-command` (string, opcional, default: `"make embed-web"`): Comando para empacotamento web em headers C++.
+  - `run-pio-build` (boolean, opcional, default: `true`): Habilita compilação de firmware via PlatformIO CLI.
+  - `check-firmware-size` (boolean, opcional, default: `true`): Habilita inspeção de consumo de memória Flash e RAM do firmware.
+- **Comportamento & Caching:**
+  - Configura Python e cache de `pip` vinculado a `requirements-file`.
+  - Cache persistente do diretório `~/.platformio` com chave baseada no hash de `**/platformio.ini`.
+  - Instalação automatizada do `platformio` CLI e dependências Python declaradas via `pip`.
+  - Configuração condicional de Node.js caso testes web ou geração de assets estejam ativos.
+  - Executa testes nativos de host em C++17, testes Python, testes de frontend web, compilação de firmware com PlatformIO (`pio run -e <env>`) e análise de tamanho de firmware (`pio run -t size` / `make size`).
+
+### 3.15 `pre-commit-ci.yml`
+Pipeline de validação contínua via ganchos de Pre-commit e análise estática de shell scripts.
+- **Trigger Suportado:** `workflow_call`.
+- **Permissões Mínimas:** `contents: read`.
+- **Timeout:** 20 minutos.
+- **Inputs:**
+  - `python-version` (string, opcional, default: `"3.11"`): Versão do Python.
+  - `config-file` (string, opcional, default: `".pre-commit-config.yaml"`): Caminho do arquivo de configuração do pre-commit.
+  - `install-extra-tools` (boolean, opcional, default: `true`): Instala utilitários de análise shell (`shellcheck` e `shfmt`).
+  - `extra-args` (string, opcional, default: `""`): Argumentos adicionais repassados para `pre-commit run`.
+  - `run-all-files` (boolean, opcional, default: `true`): Executa validações em todos os arquivos (`--all-files`).
+- **Comportamento & Caching:**
+  - Configura Python e gerencia cache de ambientes e hooks em `~/.cache/pre-commit` com chave baseada no hash do arquivo de configuração do pre-commit.
+  - Instala utilitários adicionais para shell scripting (`shellcheck` via APT e `shfmt` via binário oficial baixado com fallback seguro) caso não estejam presentes.
+  - Instala e executa `pre-commit` de forma segura via array de argumentos bash com `--show-diff-on-failure`.
+
+### 3.16 `agent-validator.yml`
+Pipeline de validação e governança de catálogo de agentes, frontmatter YAML, links e instaladores CLI.
+- **Trigger Suportado:** `workflow_call`.
+- **Permissões Mínimas:** `contents: read`.
+- **Timeout:** 15 minutos.
+- **Inputs:**
+  - `python-version` (string, opcional, default: `"3.11"`): Versão do Python.
+  - `categories-dir` (string, opcional, default: `"categories"`): Diretório raiz contendo categorias e definições Markdown de agentes.
+  - `min-agent-count` (number, opcional, default: `1`): Contagem mínima exigida de agentes encontrados no catálogo.
+  - `validate-frontmatter` (boolean, opcional, default: `true`): Valida estrutura do frontmatter YAML (`---`), integridade dos campos obrigatórios (`name`, `description`) e corpo não vazio.
+  - `validate-readme-links` (boolean, opcional, default: `true`): Valida se todos os links relativos em `README.md` apontam para arquivos existentes no repositório.
+  - `test-installer-script` (boolean, opcional, default: `false`): Executa smoke test de execução do instalador CLI.
+  - `installer-script-path` (string, opcional, default: `"./install-agents.sh"`): Caminho do script de instalação.
+- **Comportamento:**
+  - Configura ambiente Python e instala `pyyaml`.
+  - Realiza varredura recursiva nos arquivos `.md` sob `categories-dir` (excluindo `README.md`), validando a estrutura de frontmatter, campos requeridos e presença de corpo de instruções.
+  - Verifica integridade de todos os links locais relativos presentes no `README.md`, sinalizando anotações de erro caso links quebrados sejam detectados.
+  - Executa verificação de invocabilidade do script instalador CLI (ex.: `./install-agents.sh --help`) caso habilitado.
+
 ---
 
 ## 4. Especificação das Composite Actions
@@ -306,6 +407,9 @@ Isola a lógica de detecção de tags geradas pelo `semantic-release`.
 | **Fase 1: Quick Wins** | `awesome-antigravity-skills`<br>`awesome-opencode-agents`<br>`pratoo` | Baixa | PR title e validação de bump de plugins rodando sem falhas em PRs de teste. |
 | **Fase 2: Extensões VS Code** | `modbear`<br>`bufbear` | Média | Pipeline completo (lint, types, unit, headless xvfb, build VSIX e gate) executado com sucesso e remoção de scripts duplicados. |
 | **Fase 3: Contêineres e Go** | `watchman`<br>`bearm`<br>`orange-pi-zero-3` | Alta | Build multi-arch com Trivy scan no `watchman`; validações completas de Go e Ansible funcionando identicamente aos fluxos originais. |
+| **Fase 4: Expansão Heterogênea** | `beartop`<br>`sdpro`<br>`NerdFonts`<br>`awesome-codex-agents` | Alta | Desktop CI Tauri (Rust/Vite) compilando e testando sem falhas; PlatformIO validando testes de host, Python, Web e compilando firmware; Pre-commit lintando scripts com shellcheck/shfmt; validador de agentes garantindo metadados, links e scripts de instalação. |
+
+> **Repositórios Estáticos / Sem CI Necessário:** Projetos de perfis, documentações ou configurações de ambiente (`diaszano`, `ias`, `linkedin`) foram catalogados e dispensam pipelines automatizados de CI/CD.
 
 ### 6.2 Estratégia de Rollback
 - Como os repositórios consumidores apenas chamam os workflows via Git, caso qualquer comportamento inesperado ocorra em um repositório consumidor, a reversão é instantânea através do git commit anterior do caller workflow no repositório consumidor, sem impacto nos demais projetos.

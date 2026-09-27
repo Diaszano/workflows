@@ -29,6 +29,10 @@ Repositório centralizado de **Reusable Workflows** (`workflow_call`) e **Compos
 | **Plugin Marketplace** | [`.github/workflows/plugin-marketplace-check.yml`](.github/workflows/plugin-marketplace-check.yml) | Valida bump de versão em plugins e sync com `marketplace.json` | `categories-glob`, `marketplace-file` |
 | **Ansible CI** | [`.github/workflows/ansible-ci.yml`](.github/workflows/ansible-ci.yml) | Validação YAML, ShellCheck, sintaxe de playbooks e ansible-lint | `playbooks-glob`, `run-secret-scan`, `run-yaml-check`, `run-shellcheck` |
 | **Android CI** | [`.github/workflows/android-ci.yml`](.github/workflows/android-ci.yml) | Gradle, ktlint, Android lint, unit tests, debug APK | `java-version`, `run-ktlint`, `run-android-lint`, `run-unit-tests`, `run-assemble-debug` |
+| **Tauri CI** | [`.github/workflows/tauri-ci.yml`](.github/workflows/tauri-ci.yml) | CI completo para Tauri 2.0 (Rust, Vite, cargo fmt/clippy/test, build desktop) | `runner-os`, `node-version`, `rust-toolchain`, `src-tauri-path`, `run-rustfmt`, `run-clippy`, `run-tests`, `run-tauri-build` |
+| **PlatformIO CI** | [`.github/workflows/platformio-ci.yml`](.github/workflows/platformio-ci.yml) | CI para firmware PlatformIO (ESP8266/ESP32, C++17 host tests, Python, Web) | `pio-env`, `requirements-file`, `run-host-tests`, `run-python-tests`, `run-web-tests`, `generate-web-assets`, `run-pio-build`, `check-firmware-size` |
+| **Pre-commit CI** | [`.github/workflows/pre-commit-ci.yml`](.github/workflows/pre-commit-ci.yml) | Validação via pre-commit hooks, ShellCheck e shfmt | `python-version`, `config-file`, `install-extra-tools`, `run-all-files`, `extra-args` |
+| **Agent Validator** | [`.github/workflows/agent-validator.yml`](.github/workflows/agent-validator.yml) | Validação de catálogo de agentes, frontmatter YAML, links locais e instalador | `categories-dir`, `min-agent-count`, `validate-frontmatter`, `validate-readme-links`, `test-installer-script`, `installer-script-path` |
 
 ---
 
@@ -48,18 +52,8 @@ Você também pode usar diretamente as Composite Actions em steps de workflows c
 
 No repositório do seu projeto (ex: `.github/workflows/ci.yml`):
 
+#### Node.js / TypeScript / Extensões VS Code (`node-ci.yml`)
 ```yaml
-name: CI
-
-on:
-  pull_request:
-    branches: [main, dev]
-  push:
-    branches: [main, dev]
-
-permissions:
-  contents: read
-
 jobs:
   ci:
     uses: Diaszano/workflows/.github/workflows/node-ci.yml@main
@@ -70,6 +64,75 @@ jobs:
       run-test: true
       run-build: true
       build-command: "npm run build"
+```
+
+#### Aplicações Desktop Tauri 2.0 (`tauri-ci.yml`)
+```yaml
+jobs:
+  tauri:
+    uses: Diaszano/workflows/.github/workflows/tauri-ci.yml@main
+    with:
+      runner-os: "ubuntu-latest"
+      node-version: "24"
+      package-manager: "npm"
+      rust-toolchain: "stable"
+      src-tauri-path: "src-tauri"
+      run-rustfmt: true
+      run-clippy: true
+      run-tests: true
+      run-frontend-build: true
+      frontend-build-command: "npm run build"
+      run-tauri-build: true
+      tauri-build-command: "npx tauri build --no-bundle"
+```
+
+#### Firmware Embarcado PlatformIO (`platformio-ci.yml`)
+```yaml
+jobs:
+  firmware:
+    uses: Diaszano/workflows/.github/workflows/platformio-ci.yml@main
+    with:
+      python-version: "3.11"
+      pio-env: "sdpro"
+      requirements-file: "requirements-dev.txt"
+      run-host-tests: true
+      host-tests-command: "make test-host"
+      run-python-tests: true
+      python-tests-command: "make test-py"
+      run-web-tests: true
+      web-tests-command: "make test-web"
+      node-version: "24"
+      generate-web-assets: true
+      generate-web-assets-command: "make embed-web"
+      run-pio-build: true
+      check-firmware-size: true
+```
+
+#### Pre-commit Hooks & Linters Shell (`pre-commit-ci.yml`)
+```yaml
+jobs:
+  lint:
+    uses: Diaszano/workflows/.github/workflows/pre-commit-ci.yml@main
+    with:
+      python-version: "3.11"
+      config-file: ".pre-commit-config.yaml"
+      install-extra-tools: true
+      run-all-files: true
+```
+
+#### Validação de Catálogo de Agentes (`agent-validator.yml`)
+```yaml
+jobs:
+  validate:
+    uses: Diaszano/workflows/.github/workflows/agent-validator.yml@main
+    with:
+      python-version: "3.11"
+      categories-dir: "categories"
+      min-agent-count: 158
+      validate-frontmatter: true
+      validate-readme-links: true
+      test-installer-script: true
+      installer-script-path: "./install-agents.sh"
 ```
 
 ### 2. Passando Segredos
@@ -120,6 +183,10 @@ steps:
   - `awesome-antigravity-skills`
   - `awesome-opencode-agents`
   - `orange-pi-zero-3`
+  - `beartop`
+  - `sdpro`
+  - `NerdFonts`
+  - `awesome-codex-agents`
 
 ---
 
