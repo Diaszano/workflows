@@ -1,0 +1,79 @@
+name: Pre-commit CI
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: "Python version to use"
+        required: false
+        type: string
+        default: "3.11"
+      config-file:
+        description: "Path to pre-commit configuration file"
+        required: false
+        type: string
+        default: ".pre-commit-config.yaml"
+      install-extra-tools:
+        description: "Install extra linting tools (shellcheck, shfmt)"
+        required: false
+        type: boolean
+        default: true
+      extra-args:
+        description: "Additional arguments to pass to pre-commit"
+        required: false
+        type: string
+        default: ""
+      run-all-files:
+        description: "Run pre-commit against all files"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  pre-commit:
+    name: Pre-commit CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Cache pre-commit environments
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: ${{ runner.os }}-pre-commit-${{ hashFiles(inputs.config-file) }}
+          restore-keys: |
+            ${{ runner.os }}-pre-commit-
+
+      - name: Install extra tools
+        if: inputs.install-extra-tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y shellcheck
+          if ! command -v shfmt >/dev/null 2>&1; then
+            # Download shfmt official binary if not present
+            sudo curl -fsSL "https://github.com/mvdan/sh/releases/download/v3.8.0/shfmt_v3.8.0_linux_amd64" -o /usr/local/bin/shfmt && sudo chmod +x /usr/local/bin/shfmt || true
+          fi
+
+      - name: Install pre-commit
+        run: python -m pip install --upgrade pip pre-commit
+
+      - name: Run pre-commit
+        run: |
+          cmd="pre-commit run --config '${{ inputs.config-file }}' --show-diff-on-failure"
+          if [ "${{ inputs.run-all-files }}" = "true" ]; then
+            cmd="$cmd --all-files"
+          fi
+          if [ -n "${{ inputs.extra-args }}" ]; then
+            cmd="$cmd ${{ inputs.extra-args }}"
+          fi
+          echo "Executing: $cmd"
+          eval "$cmd"
