@@ -147,7 +147,7 @@ jobs:
           for text, target in links:
               if target.startswith(('http://', 'https://', 'mailto:', '#')):
                   continue
-              clean_path = target.split('#')[0].split('?')[0].strip()
+              clean_path = target.split('#')[0].split('?')[0].strip().lstrip('/')
               if not clean_path:
                   continue
               checked += 1
@@ -168,10 +168,12 @@ jobs:
         run: |
           if [ -f "$INSTALLER_SCRIPT" ]; then
             chmod +x "$INSTALLER_SCRIPT"
-            if "$INSTALLER_SCRIPT" --help >/dev/null 2>&1; then
-              echo "Installer --help succeeded"
+            if ! "$INSTALLER_SCRIPT" --help; then
+              echo "::error file=$INSTALLER_SCRIPT::Installer script execution failed on --help"
+              exit 1
             fi
+            echo "Installer --help succeeded"
           else
-            echo "Installer script $INSTALLER_SCRIPT not found"
+            echo "::error::Installer script $INSTALLER_SCRIPT not found"
             exit 1
           fi
