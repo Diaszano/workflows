@@ -29,7 +29,7 @@
 - Consumes: `Diaszano/workflows/.github/workflows/agent-validator.yml@v1`.
 - Produces: 70% code reduction in repository CI while preserving frontmatter, link integrity, and installer smoke tests.
 
-- [ ] **Step 1: Replace `.github/workflows/validate-agents.yml`**
+- [x] **Step 1: Replace `.github/workflows/validate-agents.yml`**
 
 Write the updated content to `/home/diaszano/Documentos/GitHub/awesome-codex-agents/.github/workflows/validate-agents.yml`:
 
@@ -59,7 +59,7 @@ jobs:
       installer-script-path: "./install-agents.sh"
 ```
 
-- [ ] **Step 2: Validate YAML syntax**
+- [x] **Step 2: Validate YAML syntax**
 
 Run:
 ```bash
@@ -67,7 +67,7 @@ python3 -c "import yaml; yaml.safe_load(open('/home/diaszano/Documentos/GitHub/a
 ```
 Expected: Exit code 0.
 
-- [ ] **Step 3: Commit in `awesome-codex-agents`**
+- [x] **Step 3: Commit in `awesome-codex-agents`**
 
 Run:
 ```bash
@@ -88,7 +88,7 @@ Expected: Clean commit created on branch `main`.
 - Consumes: `Diaszano/workflows/.github/workflows/pre-commit-ci.yml@v1`.
 - Produces: Automated pre-commit hook runs on pull requests and pushes across `main`, `dev`, and `master`.
 
-- [ ] **Step 1: Create `.github/workflows/ci.yml` in `NerdFonts`**
+- [x] **Step 1: Create `.github/workflows/ci.yml` in `NerdFonts`**
 
 Write the caller workflow to `/home/diaszano/Documentos/GitHub/NerdFonts/.github/workflows/ci.yml`:
 
@@ -118,7 +118,7 @@ jobs:
       run-all-files: true
 ```
 
-- [ ] **Step 2: Validate YAML syntax**
+- [x] **Step 2: Validate YAML syntax**
 
 Run:
 ```bash
@@ -126,7 +126,7 @@ python3 -c "import yaml; yaml.safe_load(open('/home/diaszano/Documentos/GitHub/N
 ```
 Expected: Exit code 0.
 
-- [ ] **Step 3: Commit in `NerdFonts`**
+- [x] **Step 3: Commit in `NerdFonts`**
 
 Run:
 ```bash
@@ -147,7 +147,7 @@ Expected: Clean commit created.
 - Consumes: `Diaszano/workflows/.github/workflows/tauri-ci.yml@v1`.
 - Produces: End-to-end Tauri desktop CI validating formatting, clippy, unit tests, frontend build, and Tauri compilation.
 
-- [ ] **Step 1: Create `.github/workflows/ci.yml` in `beartop`**
+- [x] **Step 1: Create `.github/workflows/ci.yml` in `beartop`**
 
 Write the caller workflow to `/home/diaszano/Documentos/GitHub/beartop/.github/workflows/ci.yml`:
 
@@ -185,7 +185,7 @@ jobs:
       tauri-build-command: "npx tauri build --no-bundle"
 ```
 
-- [ ] **Step 2: Validate YAML syntax**
+- [x] **Step 2: Validate YAML syntax**
 
 Run:
 ```bash
@@ -193,7 +193,7 @@ python3 -c "import yaml; yaml.safe_load(open('/home/diaszano/Documentos/GitHub/b
 ```
 Expected: Exit code 0.
 
-- [ ] **Step 3: Commit in `beartop`**
+- [x] **Step 3: Commit in `beartop`**
 
 Run:
 ```bash
@@ -214,7 +214,7 @@ Expected: Clean commit created.
 - Consumes: `Diaszano/workflows/.github/workflows/platformio-ci.yml@v1`.
 - Produces: Embedded firmware CI testing C++ host binaries, Python tests, web assets generation, and PlatformIO compilation.
 
-- [ ] **Step 1: Create `.github/workflows/ci.yml` in `sdpro`**
+- [x] **Step 1: Create `.github/workflows/ci.yml` in `sdpro`**
 
 Write the caller workflow to `/home/diaszano/Documentos/GitHub/sdpro/.github/workflows/ci.yml`:
 
@@ -254,7 +254,7 @@ jobs:
       check-firmware-size: true
 ```
 
-- [ ] **Step 2: Validate YAML syntax**
+- [x] **Step 2: Validate YAML syntax**
 
 Run:
 ```bash
@@ -262,7 +262,7 @@ python3 -c "import yaml; yaml.safe_load(open('/home/diaszano/Documentos/GitHub/s
 ```
 Expected: Exit code 0.
 
-- [ ] **Step 3: Commit in `sdpro`**
+- [x] **Step 3: Commit in `sdpro`**
 
 Run:
 ```bash
@@ -278,7 +278,7 @@ Expected: Clean commit created.
 **Files:**
 - Test: All migrated repositories
 
-- [ ] **Step 1: Run comprehensive cross-repo YAML check**
+- [x] **Step 1: Run comprehensive cross-repo YAML check**
 
 Run:
 ```bash
@@ -309,7 +309,7 @@ print('All consumer workflows verified successfully.')
 ```
 Expected: Output showing `OK` for all 4 workflows.
 
-- [ ] **Step 2: Check git status across all 4 repositories**
+- [x] **Step 2: Check git status across all 4 repositories**
 
 Run:
 ```bash
