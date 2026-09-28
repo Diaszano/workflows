@@ -28,7 +28,7 @@
 - Consumes: Current HEAD commit on `main`.
 - Produces: Annotated Git tags `v1.0.0` and `v1`.
 
-- [ ] **Step 1: Verify current git status and HEAD commit**
+- [x] **Step 1: Verify current git status and HEAD commit**
 
 Run:
 ```bash
@@ -36,7 +36,7 @@ git status -s && git log -n 1 --oneline
 ```
 Expected: Clean working tree on branch `main`.
 
-- [ ] **Step 2: Create annotated tags `v1.0.0` and `v1`**
+- [x] **Step 2: Create annotated tags `v1.0.0` and `v1`**
 
 Run:
 ```bash
@@ -45,7 +45,7 @@ git tag -a v1 -m "Release v1 - Major pointer to v1.0.0"
 ```
 Expected: Both tags created locally with exit code 0.
 
-- [ ] **Step 3: Verify local tags**
+- [x] **Step 3: Verify local tags**
 
 Run:
 ```bash
@@ -64,7 +64,7 @@ Expected: Output showing `v1` and `v1.0.0` with their annotation messages.
 - Consumes: Local tags `v1.0.0` and `v1`.
 - Produces: Remote tags on `github.com/Diaszano/workflows`.
 
-- [ ] **Step 1: Push tags using git push**
+- [x] **Step 1: Push tags using git push**
 
 Run:
 ```bash
@@ -72,7 +72,7 @@ git push origin v1.0.0 v1
 ```
 Expected: Git pushes new tags to remote repository successfully.
 
-- [ ] **Step 2: Verify tags on remote**
+- [x] **Step 2: Verify tags on remote**
 
 Run:
 ```bash
@@ -91,7 +91,7 @@ Expected: Remote references listed for `refs/tags/v1.0.0` and `refs/tags/v1`.
 - Consumes: Tag `v1.0.0` on GitHub.
 - Produces: Published GitHub Release with full workflow documentation and release changelog.
 
-- [ ] **Step 1: Draft and publish the release via GitHub CLI**
+- [x] **Step 1: Draft and publish the release via GitHub CLI**
 
 Run:
 ```bash
@@ -135,7 +135,7 @@ Refer to [MIGRATION.md](https://github.com/Diaszano/workflows/blob/v1.0.0/MIGRAT
 ```
 Expected: GitHub Release created with URL output.
 
-- [ ] **Step 2: Verify release details**
+- [x] **Step 2: Verify release details**
 
 Run:
 ```bash
