@@ -73,6 +73,11 @@ on:
         required: false
         type: boolean
         default: true
+      firmware-size-command:
+        description: "Custom command to inspect firmware size (defaults to pio run -t size with make size fallback)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -137,4 +142,15 @@ jobs:
 
       - name: Check firmware size
         if: inputs.check-firmware-size
-        run: pio run -e ${{ inputs.pio-env }} -t size || make size || true
+        shell: bash
+        env:
+          PIO_ENV: ${{ inputs.pio-env }}
+          CUSTOM_SIZE_CMD: ${{ inputs.firmware-size-command }}
+        run: |
+          if [ -n "$CUSTOM_SIZE_CMD" ]; then
+            echo "Running custom size command: $CUSTOM_SIZE_CMD"
+            eval "$CUSTOM_SIZE_CMD"
+          else
+            echo "Inspecting PlatformIO firmware size for environment: $PIO_ENV"
+            pio run -e "$PIO_ENV" -t size || make size || echo "::warning::Firmware size check failed or target unavailable"
+          fi
