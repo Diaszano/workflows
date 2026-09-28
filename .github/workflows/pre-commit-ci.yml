@@ -56,13 +56,30 @@ jobs:
 
       - name: Install extra tools
         if: inputs.install-extra-tools
+        shell: bash
         run: |
           if ! command -v shellcheck >/dev/null 2>&1; then
+            echo "Installing shellcheck..."
             sudo apt-get update && sudo apt-get install -y shellcheck
           fi
           if ! command -v shfmt >/dev/null 2>&1; then
-            # Download shfmt official binary if not present
-            sudo curl -fsSL "https://github.com/mvdan/sh/releases/download/v3.8.0/shfmt_v3.8.0_linux_amd64" -o /usr/local/bin/shfmt && sudo chmod +x /usr/local/bin/shfmt || true
+            echo "Installing shfmt..."
+            ARCH="$(uname -m)"
+            case "$ARCH" in
+              x86_64) SHFMT_ARCH="amd64" ;;
+              aarch64|arm64) SHFMT_ARCH="arm64" ;;
+              *) SHFMT_ARCH="" ;;
+            esac
+            if [ -n "$SHFMT_ARCH" ]; then
+              SHFMT_URL="https://github.com/mvdan/sh/releases/download/v3.8.0/shfmt_v3.8.0_linux_${SHFMT_ARCH}"
+              if sudo curl -fsSL "$SHFMT_URL" -o /usr/local/bin/shfmt && sudo chmod +x /usr/local/bin/shfmt; then
+                echo "shfmt installed successfully: $(shfmt --version 2>/dev/null || echo 'ready')"
+              else
+                echo "::warning::Failed to download shfmt from GitHub releases, pre-commit will run without global shfmt"
+              fi
+            else
+              echo "::warning::Unsupported architecture ($ARCH) for automated shfmt download"
+            fi
           fi
 
       - name: Install pre-commit
