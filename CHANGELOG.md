@@ -1,3 +1,9 @@
+## [2.2.0](https://github.com/Diaszano/workflows/compare/v2.1.2...v2.2.0) (2026-12-17)
+
+### Features
+
+* add a reusable workflow that publishes to GitHub Pages ([#6](https://github.com/Diaszano/workflows/issues/6)) ([0f98b08](https://github.com/Diaszano/workflows/commit/0f98b085f84ba6e0b3b5eccb4b0fdcdad1237814))
+
 ## [2.1.2](https://github.com/Diaszano/workflows/compare/v2.1.1...v2.1.2) (2026-12-17)
 
 ### Bug Fixes
