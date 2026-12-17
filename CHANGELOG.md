@@ -1,3 +1,9 @@
+## [2.1.1](https://github.com/Diaszano/workflows/compare/v2.1.0...v2.1.1) (2026-12-17)
+
+### Bug Fixes
+
+* update the pull requests waiting to merge after a release ([#4](https://github.com/Diaszano/workflows/issues/4)) ([3f9de97](https://github.com/Diaszano/workflows/commit/3f9de9763b013d4ea1457675462ff7b3703278c2))
+
 ## [2.1.0](https://github.com/Diaszano/workflows/compare/v2.0.1...v2.1.0) (2026-12-17)
 
 ### Features
