@@ -1,0 +1,42 @@
+name: Image promote
+description: Scan an image digest with Trivy and, only if it is clean, point the release tags at it. Needs a registry login and Buildx.
+
+inputs:
+  source:
+    description: Image to promote, as name@sha256:<digest>
+    required: true
+  tags:
+    description: Full references to point at the image, one per line
+    required: true
+  version:
+    description: Version being released, X.Y.Z
+    required: true
+  platforms:
+    description: Platforms to scan, comma separated
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Pinned by checksum: the scanner decides what gets published
+    - name: Install Trivy
+      shell: bash
+      env:
+        TRIVY_VERSION: 0.76.1
+        TRIVY_SHA256: c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0
+      run: |
+        set -euo pipefail
+        curl -sfLo "$RUNNER_TEMP/trivy.tar.gz" \
+          "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+        echo "${TRIVY_SHA256}  $RUNNER_TEMP/trivy.tar.gz" | sha256sum -c -
+        sudo tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C /usr/local/bin trivy
+        trivy --version
+
+    - name: Scan and promote
+      shell: bash
+      env:
+        SOURCE: ${{ inputs.source }}
+        TAGS: ${{ inputs.tags }}
+        VERSION: ${{ inputs.version }}
+        PLATFORMS: ${{ inputs.platforms }}
+      run: '"$GITHUB_ACTION_PATH/promote.sh"'
