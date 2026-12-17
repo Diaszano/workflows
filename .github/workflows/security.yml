@@ -1,0 +1,105 @@
+# Reusable: secret scan (Gitleaks), dependency review of pull requests and CodeQL. Audits that
+# belong to one language (govulncheck, cargo audit, ...) stay in the repository's `ci` task.
+# No `permissions` here, so the jobs get what the caller grants: contents: read,
+# pull-requests: read and, for CodeQL, security-events: write. See templates/security.yml.
+name: Security
+
+on:
+  workflow_call:
+    inputs:
+      gitleaks:
+        description: Scan the history for secrets
+        type: boolean
+        default: true
+      dependency-review:
+        description: Review the dependencies a pull request changes (public repositories only)
+        type: boolean
+        default: true
+      fail-on-severity:
+        description: Lowest severity that fails the dependency review (low, moderate, high, critical)
+        type: string
+        default: low
+      codeql-languages:
+        description: CodeQL languages, comma separated, e.g. go or javascript-typescript. Empty skips CodeQL
+        type: string
+        default: ''
+      codeql-build:
+        description: Command that builds the code for CodeQL. Empty lets CodeQL build it or scan without a build
+        type: string
+        default: ''
+      codeql-queries:
+        description: CodeQL query suite
+        type: string
+        default: security-extended
+      codeql-runs-on:
+        description: Runner of the CodeQL job, e.g. macos-latest for Swift
+        type: string
+        default: ubuntu-latest
+
+jobs:
+  gitleaks:
+    name: Secret scan
+    if: inputs.gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+
+  dependency-review:
+    name: Dependency review
+    # The dependency review API is not available to private repositories on the free plan
+    if: inputs.dependency-review && github.event_name == 'pull_request' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: ${{ inputs.fail-on-severity }}
+
+  codeql:
+    name: CodeQL
+    if: inputs.codeql-languages != ''
+    runs-on: ${{ inputs.codeql-runs-on }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ inputs.codeql-languages }}
+          queries: ${{ inputs.codeql-queries }}
+          build-mode: ${{ inputs.codeql-build != '' && 'manual' || '' }}
+
+      - name: Install mise tools
+        if: inputs.codeql-build != ''
+        uses: jdx/mise-action@v5
+
+      - name: Build for CodeQL
+        if: inputs.codeql-build != ''
+        shell: bash
+        env:
+          BUILD: ${{ inputs.codeql-build }}
+        run: bash -euo pipefail -c "$BUILD"
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
