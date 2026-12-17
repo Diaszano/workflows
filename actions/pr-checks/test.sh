@@ -24,6 +24,9 @@ expect 1 feat/add-login 'Add login' "$ok"
 expect 1 feat/add-login "$ok" 'wip'
 expect 1 feat/add-login "$ok" 'feat:  two spaces'
 expect 1 feat/add-login "$ok" "feat: $(printf 'x%.0s' {1..100})"
+long="chore(deps): bump $(printf 'x%.0s' {1..100})"
+expect 0 dependabot/pre_commit/hooks-1 "$long" "$long"
+expect 1 dependabot/pre_commit/hooks-1 'Bump foo' 'Bump foo'
 
 [[ $failed -eq 0 ]] && echo 'pr-checks: all cases pass'
 exit "$failed"

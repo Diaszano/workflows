@@ -13,7 +13,7 @@ Base única de CI, regras de PR e release dos repositórios de [@Diaszano](https
 | Item | Regra |
 | :--- | :--- |
 | Branch | `^(feat\|fix\|docs\|style\|refactor\|perf\|test\|build\|ci\|chore\|revert\|hotfix)/[a-z0-9]+(-[a-z0-9]+)*$` (branches `dependabot/*` passam) |
-| Commit e título do PR | `^(feat\|fix\|docs\|style\|refactor\|perf\|test\|build\|ci\|chore\|revert)(\([a-z0-9._-]+\))?!?: [^ ].*$`, com até 100 caracteres |
+| Commit e título do PR | `^(feat\|fix\|docs\|style\|refactor\|perf\|test\|build\|ci\|chore\|revert)(\([a-z0-9._-]+\))?!?: [^ ].*$`, com até 100 caracteres (200 nos PRs do Dependabot, que escreve os próprios títulos) |
 
 As duas estão em [`actions/pr-checks/check.sh`](actions/pr-checks/check.sh), com os casos de teste em [`test.sh`](actions/pr-checks/test.sh).
 
