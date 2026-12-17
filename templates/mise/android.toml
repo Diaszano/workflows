@@ -1,0 +1,21 @@
+# Gradle comes from the wrapper (./gradlew) and the Android SDK from the runner image.
+[tools]
+java = "temurin-21" # pin every tool: mise use --pin java@temurin-21
+actionlint = "latest"
+shellcheck = "latest" # actionlint runs it on the workflow scripts
+
+[tasks.fmt-check]
+run = "./gradlew ktlintCheck"
+
+[tasks.lint]
+run = ["./gradlew lint", "actionlint"]
+
+[tasks.test]
+run = "./gradlew testDebugUnitTest"
+
+[tasks.build]
+run = "./gradlew assembleDebug"
+
+# .github/workflows/ci.yml runs this same task.
+[tasks.ci]
+depends = ["fmt-check", "lint", "test", "build"]

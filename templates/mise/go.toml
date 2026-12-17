@@ -1,0 +1,20 @@
+[tools]
+go = "latest" # pin every tool: mise use --pin go@latest
+actionlint = "latest"
+shellcheck = "latest" # actionlint runs it on the workflow scripts
+
+[tasks.fmt-check]
+run = 'test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }'
+
+[tasks.lint]
+run = ["go vet ./...", "go mod tidy -diff", "actionlint"]
+
+[tasks.test]
+run = "go test ./... -count=1 -race"
+
+[tasks.build]
+run = "go build ./..."
+
+# .github/workflows/ci.yml runs this same task.
+[tasks.ci]
+depends = ["fmt-check", "lint", "test", "build"]
