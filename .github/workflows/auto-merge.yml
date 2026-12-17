@@ -57,8 +57,9 @@ jobs:
           BASE: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          gh pr list -R "$REPO" --base "$BASE" --state open --json number,autoMergeRequest,mergeStateStatus \
-            --jq '.[] | select(.autoMergeRequest != null and .mergeStateStatus == "BEHIND") | .number' \
+          # Every one is tried: right after a push GitHub has not yet marked them as behind
+          gh pr list -R "$REPO" --base "$BASE" --state open --json number,autoMergeRequest \
+            --jq '.[] | select(.autoMergeRequest != null) | .number' \
             > "$RUNNER_TEMP/behind"
           while read -r number; do
             gh pr update-branch "$number" -R "$REPO" || echo "::warning::Could not update pull request #$number (conflict?)"
