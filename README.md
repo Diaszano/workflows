@@ -23,7 +23,7 @@ As duas estão em [`actions/pr-checks/check.sh`](actions/pr-checks/check.sh), co
 | :--- | :--- | :--- |
 | [`actions/pr-checks`](actions/pr-checks/action.yml) | action | Valida branch, título do PR e commits. Não precisa de checkout nem de Node |
 | [`actions/setup`](actions/setup/action.yml) | action | Instala as ferramentas do `mise.toml`, restaura o cache e instala as dependências |
-| [`release.yml`](.github/workflows/release.yml) | workflow reutilizável | semantic-release com o token do app de release; devolve `released` e `version` |
+| [`release.yml`](.github/workflows/release.yml) | workflow reutilizável | semantic-release com o token do app de release; devolve `released`, `tag` e `version` |
 | [`mise-tools.yml`](.github/workflows/mise-tools.yml) | workflow reutilizável | Abre um PR semanal atualizando o `mise.toml`, que o Dependabot não lê |
 | [`auto-merge.yml`](.github/workflows/auto-merge.yml) | workflow reutilizável | Mescla sozinho os PRs do Dependabot e do `mise-tools` quando os checks passam, e mantém esses PRs atualizados com a `main` |
 | [`pages.yml`](.github/workflows/pages.yml) | workflow reutilizável | Compila um site estático com as ferramentas do `mise.toml` e publica no GitHub Pages; devolve `url` |
