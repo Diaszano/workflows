@@ -134,3 +134,22 @@ jobs:
           else
             echo "released=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # The release commit is "[skip ci]", so no workflow runs for it and auto-merge.yml never
+      # sees it: without this, every pull request waiting to merge stays behind for good
+      - name: Update the pull requests waiting to merge
+        if: steps.check.outputs.released == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          sleep 10 # GitHub computes "behind" asynchronously after the release push
+          gh pr list -R "$REPO" --base "$BASE" --state open --json number,autoMergeRequest,mergeStateStatus \
+            --jq '.[] | select(.autoMergeRequest != null and .mergeStateStatus == "BEHIND") | .number' \
+            > "$RUNNER_TEMP/behind"
+          while read -r number; do
+            gh pr update-branch "$number" -R "$REPO" || echo "::warning::Could not update pull request #$number (conflict?)"
+          done < "$RUNNER_TEMP/behind"
