@@ -1,3 +1,9 @@
+## [2.1.0](https://github.com/Diaszano/workflows/compare/v2.0.1...v2.1.0) (2026-12-17)
+
+### Features
+
+* merge Dependabot and mise tools pull requests automatically ([#3](https://github.com/Diaszano/workflows/issues/3)) ([a2c29b3](https://github.com/Diaszano/workflows/commit/a2c29b3b4ca726c772d7545be86422a6369a54d9))
+
 ## [2.0.1](https://github.com/Diaszano/workflows/compare/v2.0.0...v2.0.1) (2026-12-17)
 
 ### Bug Fixes
