@@ -1,3 +1,9 @@
+## [2.4.1](https://github.com/Diaszano/workflows/compare/v2.4.0...v2.4.1) (2026-12-17)
+
+### Bug Fixes
+
+* **pages:** do not persist credentials in the build checkout ([#9](https://github.com/Diaszano/workflows/issues/9)) ([b78300a](https://github.com/Diaszano/workflows/commit/b78300a783353d7631e80149a47eade5d40820f4))
+
 ## [2.4.0](https://github.com/Diaszano/workflows/compare/v2.3.0...v2.4.0) (2026-12-17)
 
 ### Features
