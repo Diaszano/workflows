@@ -1,0 +1,106 @@
+# Reusable: builds a static site with the tools of mise.toml and publishes it to GitHub Pages.
+# The caller sets the triggers, the concurrency group and the permissions (pages: write and
+# id-token: write); see templates/pages.yml.
+name: Pages
+
+on:
+  workflow_call:
+    inputs:
+      build:
+        description: Command that builds the site, e.g. `bun run build` or `mise run build`
+        required: true
+        type: string
+      path:
+        description: Folder the build writes the site to
+        type: string
+        default: dist
+      ref:
+        description: Commit to build. Empty builds the commit that triggered the workflow
+        type: string
+        default: ''
+      tools:
+        description: mise tools to install. Empty installs everything in mise.toml
+        type: string
+        default: ''
+      install:
+        description: Command that installs the dependencies, e.g. `bun install --frozen-lockfile`
+        type: string
+        default: ''
+      cache-paths:
+        description: Dependency folders to cache, one per line. Empty disables the cache
+        type: string
+        default: ''
+      cache-key-files:
+        description: Lockfile glob that keys the dependency cache
+        type: string
+        default: ''
+    outputs:
+      url:
+        description: Address of the published site
+        value: ${{ jobs.deploy.outputs.url }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      # Not actions/setup of this repository: a reusable workflow cannot reference it at its own ref
+      - name: Install mise tools
+        uses: jdx/mise-action@v5
+        with:
+          install_args: ${{ inputs.tools }}
+
+      - name: Restore dependency cache
+        if: inputs.cache-paths != ''
+        uses: actions/cache@v6
+        with:
+          path: ${{ inputs.cache-paths }}
+          key: deps-pages-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(inputs.cache-key-files) }}
+
+      - name: Install dependencies
+        if: inputs.install != ''
+        shell: bash
+        env:
+          INSTALL: ${{ inputs.install }}
+        run: bash -euo pipefail -c "$INSTALL"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Build the site
+        shell: bash
+        env:
+          BUILD: ${{ inputs.build }}
+        run: bash -euo pipefail -c "$BUILD"
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ inputs.path }}
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
