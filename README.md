@@ -27,7 +27,7 @@ As duas estão em [`actions/pr-checks/check.sh`](actions/pr-checks/check.sh), co
 | [`mise-tools.yml`](.github/workflows/mise-tools.yml) | workflow reutilizável | Abre um PR semanal atualizando o `mise.toml`, que o Dependabot não lê |
 | [`auto-merge.yml`](.github/workflows/auto-merge.yml) | workflow reutilizável | Mescla sozinho os PRs do Dependabot e do `mise-tools` quando os checks passam, e mantém esses PRs atualizados com a `main` |
 | [`pages.yml`](.github/workflows/pages.yml) | workflow reutilizável | Compila um site estático com as ferramentas do `mise.toml` e publica no GitHub Pages; devolve `url` |
-| [`docker.yml`](.github/workflows/docker.yml) | workflow reutilizável | Compila a imagem de uma versão publicada e envia ao GHCR com as tags `X.Y.Z`, `X.Y`, `X` e `latest`; SBOM opcional anexado ao release |
+| [`docker.yml`](.github/workflows/docker.yml) | workflow reutilizável | Compila a imagem de uma versão publicada e envia ao GHCR com as tags `X.Y.Z`, `X.Y`, `X` e `latest`; com `scan`, só publica as tags depois de uma varredura Trivy limpa e nunca altera uma versão já publicada; SBOM opcional anexado ao release |
 | [`security.yml`](.github/workflows/security.yml) | workflow reutilizável | Gitleaks, dependency review dos PRs e CodeQL. Auditorias de uma linguagem só (`govulncheck`, `cargo audit`) ficam na task `ci` |
 | [`templates/`](templates) | modelos | `ci.yml`, `release.yml`, `mise-tools.yml`, `auto-merge.yml`, `pages.yml`, `security.yml`, `dependabot.yml`, `releaserc.json`, `actionlint.yaml` e um `mise.toml` por linguagem |
 

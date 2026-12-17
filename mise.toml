@@ -6,7 +6,7 @@ shellcheck = "0.12.0" # actionlint runs it on the workflow scripts
 run = ["actionlint .github/workflows/*.yml templates/ci.yml templates/release.yml templates/mise-tools.yml templates/auto-merge.yml templates/pages.yml templates/security.yml", "shellcheck actions/*/*.sh scripts/*.sh"]
 
 [tasks.test]
-run = "actions/pr-checks/test.sh"
+run = ["actions/pr-checks/test.sh", "actions/image-promote/test.sh"]
 
 # .github/workflows/self-ci.yml runs this same task.
 [tasks.ci]

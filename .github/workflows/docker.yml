@@ -1,5 +1,7 @@
 # Reusable: builds the image of a released version and pushes it to GHCR, tagged X.Y.Z, X.Y,
 # X (from 1.0 on) and latest. Hang it on the outputs of release.yml; see templates/release.yml.
+# With `scan`, the build only pushes sha-<commit>; the release tags are created after a Trivy
+# scan of every platform finds nothing HIGH or CRITICAL, and a published version never changes.
 # No `permissions` here, so the job gets what the caller grants: packages: write always, and
 # contents: write when `sbom` is on (the SBOM is attached to the GitHub release).
 name: Docker
@@ -35,6 +37,22 @@ on:
         description: Generate an SPDX SBOM of the image and attach it to the GitHub release
         type: boolean
         default: false
+      scan:
+        description: Publish the release tags only after a clean Trivy scan, and never move a published version tag or pull an alias back
+        type: boolean
+        default: false
+      attestations:
+        description: Attach BuildKit provenance and SBOM attestations to the image
+        type: boolean
+        default: false
+      tag-v-prefix:
+        description: Also tag vX.Y.Z
+        type: boolean
+        default: false
+      tag-major-zero:
+        description: Also tag the major alias (0) of versions before 1.0
+        type: boolean
+        default: false
       timeout-minutes:
         description: Job timeout. Emulated platforms build slowly
         type: number
@@ -58,6 +76,14 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
+      # github.sha is the commit that started the caller, not the released one
+      - name: Read the released commit and the image name
+        id: source
+        env:
+          IMAGE: ${{ inputs.image || format('ghcr.io/{0}', github.repository) }}
+        run: |
+          { echo "sha=$(git rev-parse HEAD)"; echo "image=${IMAGE,,}"; } >> "$GITHUB_OUTPUT"
+
       - name: Set up QEMU
         if: contains(inputs.platforms, ',')
         uses: docker/setup-qemu-action@v4
@@ -76,12 +102,15 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ${{ inputs.image || format('ghcr.io/{0}', github.repository) }}
+          images: ${{ steps.source.outputs.image }}
           tags: |
             type=semver,pattern={{version}},value=${{ inputs.version }}
+            type=semver,pattern=v{{version}},value=${{ inputs.version }},enable=${{ inputs.tag-v-prefix }}
             type=semver,pattern={{major}}.{{minor}},value=${{ inputs.version }}
-            type=semver,pattern={{major}},value=${{ inputs.version }},enable=${{ !startsWith(inputs.version, '0.') }}
+            type=semver,pattern={{major}},value=${{ inputs.version }},enable=${{ inputs.tag-major-zero || !startsWith(inputs.version, '0.') }}
             type=raw,value=latest
+          labels: |
+            org.opencontainers.image.revision=${{ steps.source.outputs.sha }}
 
       - name: Build and push
         id: build
@@ -91,16 +120,33 @@ jobs:
           file: ${{ inputs.dockerfile }}
           platforms: ${{ inputs.platforms }}
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: ${{ inputs.scan && format('{0}:sha-{1}', steps.source.outputs.image, steps.source.outputs.sha) || steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # For a Dockerfile that declares them; one that does not only gets a warning
+          build-args: |
+            VERSION=${{ inputs.version }}
+            REVISION=${{ steps.source.outputs.sha }}
+          # Empty keeps the defaults of the action
+          provenance: ${{ inputs.attestations && 'true' || '' }}
+          sbom: ${{ inputs.attestations && 'true' || '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Not ./actions of this repository: a reusable workflow cannot reference it at its own ref
+      - name: Scan and promote to the release tags
+        if: inputs.scan
+        uses: Diaszano/workflows/actions/image-promote@v2
+        with:
+          source: ${{ steps.source.outputs.image }}@${{ steps.build.outputs.digest }}
+          tags: ${{ steps.meta.outputs.tags }}
+          version: ${{ inputs.version }}
+          platforms: ${{ inputs.platforms }}
 
       - name: Generate SBOM
         if: inputs.sbom
         uses: anchore/sbom-action@v0
         with:
-          image: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          image: ${{ steps.source.outputs.image }}@${{ steps.build.outputs.digest }}
           format: spdx-json
           output-file: sbom.spdx.json
           upload-artifact: false
