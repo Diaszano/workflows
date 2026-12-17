@@ -76,7 +76,7 @@ if [[ ${DIRECT_PUSH:-0} != 1 ]]; then
         dismiss_stale_reviews_on_push: false, require_code_owner_review: false,
         require_last_push_approval: false, required_review_thread_resolution: false}},
       {type: "required_status_checks", parameters: {
-        strict_required_status_checks_policy: false, do_not_enforce_on_create: false,
+        strict_required_status_checks_policy: true, do_not_enforce_on_create: false,
         required_status_checks: [$ARGS.positional[] | {context: ., integration_id: $actions}]}}
     ] + if $copilot == 1 then [{type: "copilot_code_review", parameters: {
         review_on_push: true, review_draft_pull_requests: true}}] else [] end' \

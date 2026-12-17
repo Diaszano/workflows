@@ -25,6 +25,7 @@ As duas estão em [`actions/pr-checks/check.sh`](actions/pr-checks/check.sh), co
 | [`actions/setup`](actions/setup/action.yml) | action | Instala as ferramentas do `mise.toml`, restaura o cache e instala as dependências |
 | [`release.yml`](.github/workflows/release.yml) | workflow reutilizável | semantic-release com o token do app de release; devolve `released` e `version` |
 | [`mise-tools.yml`](.github/workflows/mise-tools.yml) | workflow reutilizável | Abre um PR semanal atualizando o `mise.toml`, que o Dependabot não lê |
+| [`auto-merge.yml`](.github/workflows/auto-merge.yml) | workflow reutilizável | Mescla sozinho os PRs do Dependabot e do `mise-tools` quando os checks passam, e mantém esses PRs atualizados com a `main` |
 | [`templates/`](templates) | modelos | `ci.yml`, `release.yml`, `mise-tools.yml`, `dependabot.yml`, `releaserc.json`, `actionlint.yaml` e um `mise.toml` por linguagem |
 
 As regras de PR e o setup são actions, e não workflows reutilizáveis, para que os jobs continuem se chamando `pr-checks` e `quality`: são esses os nomes que o ruleset da `main` exige em cada repositório.
