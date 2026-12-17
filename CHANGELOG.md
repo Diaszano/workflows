@@ -1,3 +1,9 @@
+## [2.3.0](https://github.com/Diaszano/workflows/compare/v2.2.0...v2.3.0) (2026-12-17)
+
+### Features
+
+* add reusable Docker and Security workflows ([#7](https://github.com/Diaszano/workflows/issues/7)) ([bb94072](https://github.com/Diaszano/workflows/commit/bb94072e15750aaf7516c92a541e8bdeaa5a4740))
+
 ## [2.2.0](https://github.com/Diaszano/workflows/compare/v2.1.2...v2.2.0) (2026-12-17)
 
 ### Features
