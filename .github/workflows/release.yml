@@ -135,9 +135,11 @@ jobs:
           if tag=$(git describe --tags --exact-match HEAD 2>/dev/null); then
             # The version starts at the first X.Y.Z, whatever the tagFormat puts before it
             [[ $tag =~ [0-9]+\.[0-9]+\.[0-9]+.*$ ]]
-            echo "released=true" >> "$GITHUB_OUTPUT"
-            echo "tag=$tag" >> "$GITHUB_OUTPUT"
-            echo "version=${BASH_REMATCH[0]}" >> "$GITHUB_OUTPUT"
+            {
+              echo "released=true"
+              echo "tag=$tag"
+              echo "version=${BASH_REMATCH[0]}"
+            } >> "$GITHUB_OUTPUT"
           else
             echo "released=false" >> "$GITHUB_OUTPUT"
           fi
