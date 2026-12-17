@@ -65,6 +65,10 @@ As regras de PR e o setup são actions, e não workflows reutilizáveis, para qu
 - a variável `RELEASE_APP_ID` (o Client ID do app);
 - o secret `RELEASE_APP_PRIVATE_KEY`.
 
+## Padrão dos repositórios
+
+Rulesets, método de merge, permissões do Actions e segurança estão em [`docs/github-standard.md`](docs/github-standard.md), e o [`scripts/github-standard.sh`](scripts/github-standard.sh) aplica tudo em um repositório.
+
 ## Versões
 
 Use `@v2`. A tag acompanha o último release `2.x` deste repositório, e o Dependabot de cada consumidor avisa quando houver uma `v3`.
