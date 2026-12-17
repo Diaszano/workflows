@@ -1,0 +1,22 @@
+# Swift itself comes from the Xcode of the macOS runner (runs-on: macos-latest), not from mise.
+[tools]
+swiftformat = "latest" # pin every tool: mise use --pin swiftformat@latest
+swiftlint = "latest"
+actionlint = "latest"
+shellcheck = "latest" # actionlint runs it on the workflow scripts
+
+[tasks.fmt-check]
+run = "swiftformat --lint ."
+
+[tasks.lint]
+run = ["swiftlint --strict", "actionlint"]
+
+[tasks.test]
+run = "swift test"
+
+[tasks.build]
+run = "swift build -c release"
+
+# .github/workflows/ci.yml runs this same task.
+[tasks.ci]
+depends = ["fmt-check", "lint", "test", "build"]

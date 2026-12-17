@@ -1,0 +1,20 @@
+[tools]
+uv = "latest" # pin every tool: mise use --pin uv@latest; uv installs the Python of pyproject.toml
+actionlint = "latest"
+shellcheck = "latest" # actionlint runs it on the workflow scripts
+
+[tasks.fmt-check]
+run = "uv run ruff format --check ."
+
+[tasks.lint]
+run = ["uv run ruff check .", "actionlint"]
+
+[tasks.test]
+run = "uv run pytest"
+
+[tasks.build]
+run = "uv build"
+
+# .github/workflows/ci.yml runs this same task.
+[tasks.ci]
+depends = ["fmt-check", "lint", "test", "build"]

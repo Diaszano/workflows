@@ -1,0 +1,26 @@
+name: PR checks
+description: Validate the branch name, the pull request title and every commit subject. Needs no checkout.
+
+inputs:
+  token:
+    description: Token that can read the pull request (pull-requests read)
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    # Untrusted PR data goes through env, never straight into the shell script
+    - name: Validate branch name, PR title and commit subjects
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        HEAD_REF: ${{ github.head_ref }}
+        TITLE: ${{ github.event.pull_request.title }}
+        COMMITS: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/commits
+      run: |
+        set -euo pipefail
+        # Merge commits are skipped, as with git log --no-merges
+        gh api --paginate "$COMMITS" \
+          --jq '.[] | select(.parents | length < 2) | .commit.message | split("\n")[0]' \
+          > "$RUNNER_TEMP/subjects"
+        "$GITHUB_ACTION_PATH/check.sh" < "$RUNNER_TEMP/subjects"

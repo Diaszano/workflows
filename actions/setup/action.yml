@@ -1,0 +1,39 @@
+name: Setup project
+description: Install the tools pinned in mise.toml, restore the dependency cache and install the dependencies.
+
+inputs:
+  tools:
+    description: Tools to install; empty installs everything in mise.toml
+    default: ''
+  install:
+    description: Command that installs the locked dependencies, e.g. "bun install --frozen-lockfile"
+    default: ''
+  cache-paths:
+    description: Dependency directories to cache, one per line; empty disables the cache
+    default: ''
+  cache-key-files:
+    description: Glob of the lockfiles whose hash keys the cache
+    default: mise.toml
+
+runs:
+  using: composite
+  steps:
+    - name: Install mise tools
+      uses: jdx/mise-action@v5
+      with:
+        install_args: ${{ inputs.tools }}
+
+    - name: Restore dependency cache
+      if: inputs.cache-paths != ''
+      uses: actions/cache@v6
+      with:
+        path: ${{ inputs.cache-paths }}
+        key: deps-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(inputs.cache-key-files) }}
+        restore-keys: deps-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Install dependencies
+      if: inputs.install != ''
+      shell: bash
+      env:
+        INSTALL: ${{ inputs.install }}
+      run: bash -euo pipefail -c "$INSTALL"

@@ -1,0 +1,138 @@
+# Reusable: Dependabot cannot read mise.toml, so this keeps the pinned tools up to date through
+# a pull request. The caller sets the schedule; see templates/mise-tools.yml.
+name: Mise tools
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: Runner of the job; use a macOS one when the validation needs it
+        type: string
+        default: ubuntu-latest
+      install:
+        description: Command that installs the locked dependencies before validating
+        type: string
+        default: ''
+      post-bump:
+        description: Command run after the bump, e.g. to copy a version from mise.toml to a Dockerfile
+        type: string
+        default: ''
+      validate:
+        description: Command that must pass with the new versions
+        type: string
+        default: mise run ci
+      paths:
+        description: Files the pull request may change, separated by spaces
+        type: string
+        default: mise.toml
+    secrets:
+      RELEASE_APP_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Bump tools
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 30
+    # The branch and the pull request go through the release app token
+    permissions:
+      contents: read
+    env:
+      BRANCH: ci/update-mise-tools
+      BASE: ${{ github.event.repository.default_branch }}
+      PATHS: ${{ inputs.paths }}
+      LEFTHOOK: '0'
+    steps:
+      - name: Generate release app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          # The app token lets the pull request trigger CI; GITHUB_TOKEN pushes do not
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Install mise tools
+        uses: jdx/mise-action@v5
+
+      - name: Bump versions
+        shell: bash
+        env:
+          POST_BUMP: ${{ inputs.post-bump }}
+        run: |
+          set -euo pipefail
+          read -ra paths <<< "$PATHS"
+          mise upgrade --bump
+          if [ -n "$POST_BUMP" ]; then bash -euo pipefail -c "$POST_BUMP"; fi
+          git diff -- "${paths[@]}" > "$RUNNER_TEMP/tools.diff"
+
+      - name: Validate with the new versions
+        shell: bash
+        env:
+          INSTALL: ${{ inputs.install }}
+          VALIDATE: ${{ inputs.validate }}
+        run: |
+          set -euo pipefail
+          read -ra paths <<< "$PATHS"
+          git diff --quiet -- "${paths[@]}" && exit 0
+          mise install
+          if [ -n "$INSTALL" ]; then bash -euo pipefail -c "$INSTALL"; fi
+          bash -euo pipefail -c "$VALIDATE"
+
+      - name: Open or update the pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          TITLE: 'build(deps): update mise tools'
+          VALIDATE: ${{ inputs.validate }}
+        run: |
+          set -euo pipefail
+          read -ra paths <<< "$PATHS"
+          number=$(gh pr list --base "$BASE" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if git diff --quiet -- "${paths[@]}"; then
+            if [ -n "$number" ]; then
+              gh pr close "$number" --comment "The tools are already up to date on $BASE."
+            fi
+            exit 0
+          fi
+
+          remote_ref="refs/heads/$BRANCH"
+          remote_sha=$(git ls-remote --heads origin "$remote_ref" | cut -f 1)
+          if [ -n "$remote_sha" ]; then
+            git fetch --no-tags origin "$remote_ref"
+          fi
+
+          if [ -n "$remote_sha" ] && git diff --quiet "$remote_sha" -- "${paths[@]}"; then
+            if [ -n "$number" ]; then exit 0; fi
+          else
+            bot="${APP_SLUG}[bot]"
+            git config user.name "$bot"
+            git config user.email "$(gh api "users/$APP_SLUG%5Bbot%5D" --jq .id)+$bot@users.noreply.github.com"
+            git add -- "${paths[@]}"
+            git commit -m "$TITLE"
+            git push "--force-with-lease=$remote_ref:$remote_sha" origin "HEAD:$remote_ref"
+          fi
+
+          {
+            echo "Updates the tools pinned in \`mise.toml\`."
+            echo
+            echo '```diff'
+            grep -E '^[-+][^-+]' "$RUNNER_TEMP/tools.diff"
+            echo '```'
+            echo
+            echo "\`$VALIDATE\` passed with these versions in this workflow."
+          } > "$RUNNER_TEMP/mise-pr.md"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$TITLE" --body-file "$RUNNER_TEMP/mise-pr.md"
+          else
+            gh pr create --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/mise-pr.md"
+          fi

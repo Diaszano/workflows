@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: 'github-actions'
+    # The reusable workflows plus the composite actions
+    directories: ['/', '/actions/*']
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '09:00'
+      timezone: 'America/Sao_Paulo'
+    # Skip releases younger than a few days to dodge compromised or broken publishes
+    cooldown:
+      default-days: 3
+    commit-message:
+      # Every consumer runs these actions, so "fix" makes semantic-release cut a version
+      prefix: 'fix'
+      include: 'scope'
+    groups:
+      actions:
+        patterns: ['*']

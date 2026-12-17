@@ -1,0 +1,21 @@
+# The tasks call the scripts of package.json; swap bun for node and npm where that is the stack.
+[tools]
+bun = "latest" # pin every tool: mise use --pin bun@latest
+actionlint = "latest"
+shellcheck = "latest" # actionlint runs it on the workflow scripts
+
+[tasks.fmt-check]
+run = "bun run format:check"
+
+[tasks.lint]
+run = ["bun run lint", "bun run typecheck", "actionlint"]
+
+[tasks.test]
+run = "bun run test"
+
+[tasks.build]
+run = "bun run build"
+
+# .github/workflows/ci.yml runs this same task.
+[tasks.ci]
+depends = ["fmt-check", "lint", "test", "build"]
