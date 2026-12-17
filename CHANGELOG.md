@@ -1,3 +1,9 @@
+## [2.6.0](https://github.com/Diaszano/workflows/compare/v2.5.0...v2.6.0) (2026-12-17)
+
+### Features
+
+* **docker:** add an opt-in scan gate before the release tags ([#11](https://github.com/Diaszano/workflows/issues/11)) ([e82b6ad](https://github.com/Diaszano/workflows/commit/e82b6ad494e3629561f515479bb3685e81361c6e))
+
 ## [2.5.0](https://github.com/Diaszano/workflows/compare/v2.4.1...v2.5.0) (2026-12-17)
 
 ### Features
