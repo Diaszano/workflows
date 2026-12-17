@@ -1,3 +1,9 @@
+## [2.5.0](https://github.com/Diaszano/workflows/compare/v2.4.1...v2.5.0) (2026-12-17)
+
+### Features
+
+* **security:** add the codeql-timeout-minutes input ([#10](https://github.com/Diaszano/workflows/issues/10)) ([396912b](https://github.com/Diaszano/workflows/commit/396912bfa3e740b77bd730a3bb607cc1a927d11b))
+
 ## [2.4.1](https://github.com/Diaszano/workflows/compare/v2.4.0...v2.4.1) (2026-12-17)
 
 ### Bug Fixes
