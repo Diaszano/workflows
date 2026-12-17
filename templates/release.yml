@@ -40,5 +40,5 @@ jobs:
   #     packages: write
   #   uses: Diaszano/workflows/.github/workflows/docker.yml@v2
   #   with:
-  #     ref: v${{ needs.release.outputs.version }}
+  #     ref: ${{ needs.release.outputs.tag }}
   #     version: ${{ needs.release.outputs.version }}
