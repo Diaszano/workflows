@@ -27,11 +27,11 @@ As duas estão em [`actions/pr-checks/check.sh`](actions/pr-checks/check.sh), co
 | [`mise-tools.yml`](.github/workflows/mise-tools.yml) | workflow reutilizável | Abre um PR semanal atualizando o `mise.toml`, que o Dependabot não lê |
 | [`auto-merge.yml`](.github/workflows/auto-merge.yml) | workflow reutilizável | Mescla sozinho os PRs do Dependabot e do `mise-tools` quando os checks passam, e mantém esses PRs atualizados com a `main` |
 | [`pages.yml`](.github/workflows/pages.yml) | workflow reutilizável | Compila um site estático com as ferramentas do `mise.toml` e publica no GitHub Pages; devolve `url` |
-| [`templates/`](templates) | modelos | `ci.yml`, `release.yml`, `mise-tools.yml`, `auto-merge.yml`, `pages.yml`, `dependabot.yml`, `releaserc.json`, `actionlint.yaml` e um `mise.toml` por linguagem |
+| [`docker.yml`](.github/workflows/docker.yml) | workflow reutilizável | Compila a imagem de uma versão publicada e envia ao GHCR com as tags `X.Y.Z`, `X.Y`, `X` e `latest`; SBOM opcional anexado ao release |
+| [`security.yml`](.github/workflows/security.yml) | workflow reutilizável | Gitleaks, dependency review dos PRs e CodeQL. Auditorias de uma linguagem só (`govulncheck`, `cargo audit`) ficam na task `ci` |
+| [`templates/`](templates) | modelos | `ci.yml`, `release.yml`, `mise-tools.yml`, `auto-merge.yml`, `pages.yml`, `security.yml`, `dependabot.yml`, `releaserc.json`, `actionlint.yaml` e um `mise.toml` por linguagem |
 
 As regras de PR e o setup são actions, e não workflows reutilizáveis, para que os jobs continuem se chamando `pr-checks` e `quality`: são esses os nomes que o ruleset da `main` exige em cada repositório.
-
-`dependency-review.yml`, `docker-build-push.yml`, `pre-commit-ci.yml` e `security-scan.yml` são workflows reutilizáveis independentes desta base.
 
 ## Como adotar em um repositório
 
