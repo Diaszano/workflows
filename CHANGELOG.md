@@ -1,3 +1,9 @@
+## [2.1.2](https://github.com/Diaszano/workflows/compare/v2.1.1...v2.1.2) (2026-12-17)
+
+### Bug Fixes
+
+* accept the long titles Dependabot writes for its pull requests ([#5](https://github.com/Diaszano/workflows/issues/5)) ([091b833](https://github.com/Diaszano/workflows/commit/091b833ad486060483448acd4fbdb89df4b2d573))
+
 ## [2.1.1](https://github.com/Diaszano/workflows/compare/v2.1.0...v2.1.1) (2026-12-17)
 
 ### Bug Fixes
