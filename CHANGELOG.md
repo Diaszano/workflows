@@ -1,3 +1,9 @@
+## [2.4.0](https://github.com/Diaszano/workflows/compare/v2.3.0...v2.4.0) (2026-12-17)
+
+### Features
+
+* expose the release tag and a prefix-free version ([#8](https://github.com/Diaszano/workflows/issues/8)) ([0a0ad2d](https://github.com/Diaszano/workflows/commit/0a0ad2d2378cbd0820227f57bf8cc0485449b929))
+
 ## [2.3.0](https://github.com/Diaszano/workflows/compare/v2.2.0...v2.3.0) (2026-12-17)
 
 ### Features
