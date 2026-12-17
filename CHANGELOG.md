@@ -1,3 +1,9 @@
+## [2.0.1](https://github.com/Diaszano/workflows/compare/v2.0.0...v2.0.1) (2026-12-17)
+
+### Bug Fixes
+
+* **deps:** bump the actions group across 1 directory with 9 updates ([#2](https://github.com/Diaszano/workflows/issues/2)) ([8f5e097](https://github.com/Diaszano/workflows/commit/8f5e097081a7d2c8ec419172fddf15e44bddaa16))
+
 ## [2.0.0](https://github.com/Diaszano/workflows/compare/v1.0.0...v2.0.0) (2026-12-17)
 
 ### ⚠ BREAKING CHANGES
