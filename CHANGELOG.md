@@ -1,3 +1,9 @@
+## [2.7.0](https://github.com/Diaszano/workflows/compare/v2.6.0...v2.7.0) (2026-12-17)
+
+### Features
+
+* **docker:** add the metadata-labels and cache inputs ([#12](https://github.com/Diaszano/workflows/issues/12)) ([adfaad5](https://github.com/Diaszano/workflows/commit/adfaad51e2a76557f4715bd088a21abca6d769fa))
+
 ## [2.6.0](https://github.com/Diaszano/workflows/compare/v2.5.0...v2.6.0) (2026-12-17)
 
 ### Features
