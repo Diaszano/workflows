@@ -53,6 +53,14 @@ on:
         description: Also tag the major alias (0) of versions before 1.0
         type: boolean
         default: false
+      metadata-labels:
+        description: Label the image from the repository metadata. Turn off when the Dockerfile sets its own labels, which these would override
+        type: boolean
+        default: true
+      cache:
+        description: Reuse build layers between releases. Turn off when a layer must run again every time, e.g. one that installs system updates
+        type: boolean
+        default: true
       timeout-minutes:
         description: Job timeout. Emulated platforms build slowly
         type: number
@@ -121,7 +129,7 @@ jobs:
           platforms: ${{ inputs.platforms }}
           push: true
           tags: ${{ inputs.scan && format('{0}:sha-{1}', steps.source.outputs.image, steps.source.outputs.sha) || steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          labels: ${{ inputs.metadata-labels && steps.meta.outputs.labels || '' }}
           # For a Dockerfile that declares them; one that does not only gets a warning
           build-args: |
             VERSION=${{ inputs.version }}
@@ -129,8 +137,8 @@ jobs:
           # Empty keeps the defaults of the action
           provenance: ${{ inputs.attestations && 'true' || '' }}
           sbom: ${{ inputs.attestations && 'true' || '' }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: ${{ inputs.cache && 'type=gha' || '' }}
+          cache-to: ${{ inputs.cache && 'type=gha,mode=max' || '' }}
 
       # Not ./actions of this repository: a reusable workflow cannot reference it at its own ref
       - name: Scan and promote to the release tags
