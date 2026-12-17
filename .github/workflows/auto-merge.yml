@@ -1,0 +1,65 @@
+# Reusable: merges Dependabot pull requests on their own once the required checks pass, and
+# keeps every pull request with auto-merge enabled up to date with the default branch.
+# The caller sets the triggers; see templates/auto-merge.yml.
+name: Auto-merge
+
+on:
+  workflow_call:
+    secrets:
+      RELEASE_APP_PRIVATE_KEY:
+        required: true
+      # Dependabot runs may not see repository variables; the Dependabot secret covers that
+      RELEASE_APP_ID:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  enable:
+    name: Enable auto-merge
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A merge made with GITHUB_TOKEN does not trigger the release workflow; the app's does
+      - name: Generate release app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_ID || secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Merge when the required checks pass
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"
+
+  update:
+    name: Update branches
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The app token makes the update trigger CI on the pull request; GITHUB_TOKEN would not
+      - name: Generate release app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Update the pull requests waiting to merge
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh pr list -R "$REPO" --base "$BASE" --state open --json number,autoMergeRequest,mergeStateStatus \
+            --jq '.[] | select(.autoMergeRequest != null and .mergeStateStatus == "BEHIND") | .number' \
+            > "$RUNNER_TEMP/behind"
+          while read -r number; do
+            gh pr update-branch "$number" -R "$REPO" || echo "::warning::Could not update pull request #$number (conflict?)"
+          done < "$RUNNER_TEMP/behind"

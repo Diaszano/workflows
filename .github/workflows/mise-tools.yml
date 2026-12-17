@@ -136,3 +136,5 @@ jobs:
           else
             gh pr create --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/mise-pr.md"
           fi
+          # Merges on its own once the required checks pass
+          gh pr merge --auto --squash "$BRANCH"
