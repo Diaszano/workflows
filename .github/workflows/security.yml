@@ -35,6 +35,10 @@ on:
         description: Runner of the CodeQL job, e.g. macos-latest for Swift
         type: string
         default: ubuntu-latest
+      codeql-timeout-minutes:
+        description: Time limit of the CodeQL job; a Swift build on macOS needs more than the default
+        type: number
+        default: 45
 
 jobs:
   gitleaks:
@@ -76,7 +80,7 @@ jobs:
     name: CodeQL
     if: inputs.codeql-languages != ''
     runs-on: ${{ inputs.codeql-runs-on }}
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.codeql-timeout-minutes }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
