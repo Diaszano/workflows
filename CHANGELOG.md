@@ -1,3 +1,9 @@
+## [2.8.0](https://github.com/Diaszano/workflows/compare/v2.7.0...v2.8.0) (2026-12-19)
+
+### Features
+
+* **release:** add optional expected-sha commit identity verification ([#13](https://github.com/Diaszano/workflows/issues/13)) ([f9f8357](https://github.com/Diaszano/workflows/commit/f9f83570a222927d503c4cff5a870684715fa728))
+
 ## [2.7.0](https://github.com/Diaszano/workflows/compare/v2.6.0...v2.7.0) (2026-12-17)
 
 ### Features
