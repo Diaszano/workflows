@@ -21,6 +21,10 @@ on:
         description: Command that must pass before the release, e.g. "mise run ci"
         type: string
         default: ''
+      expected-sha:
+        description: Optional 40-char commit SHA that must match checked-out HEAD and remote default branch before releasing
+        type: string
+        default: ''
     secrets:
       RELEASE_APP_PRIVATE_KEY:
         required: true
@@ -68,6 +72,23 @@ jobs:
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
 
+      - name: Verify expected commit identity
+        if: inputs.expected-sha != ''
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.expected-sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid expected-sha format: '$EXPECTED_SHA'"
+            exit 1
+          fi
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::Checked-out HEAD ($ACTUAL_SHA) does not match expected-sha ($EXPECTED_SHA); aborting release."
+            exit 1
+          fi
+
       # Not actions/setup of this repository: a reusable workflow cannot reference it at its own ref
       - name: Install mise tools
         uses: jdx/mise-action@v5
@@ -110,6 +131,22 @@ jobs:
             echo "GIT_COMMITTER_NAME=$bot"
             echo "GIT_COMMITTER_EMAIL=$email"
           } >> "$GITHUB_ENV"
+
+      - name: Re-verify remote default branch matches expected-sha
+        if: inputs.expected-sha != ''
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.expected-sha }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+          REMOTE_SHA="$(git rev-parse "refs/remotes/origin/${BASE}")"
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ] || [ "$REMOTE_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::Stale release target (HEAD=$ACTUAL_SHA, origin/$BASE=$REMOTE_SHA, expected=$EXPECTED_SHA); aborting."
+            exit 1
+          fi
 
       # Commits the changelog and version files straight to the default branch as
       # "chore(release): X [skip ci]", tags that commit and creates the GitHub release.
