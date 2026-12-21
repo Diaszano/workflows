@@ -30,13 +30,14 @@ Os minutos do GitHub Actions acabaram. Os repos públicos não gastam minutos; o
 ## O design
 
 - `runner/compose.yml`: um bloco comum (âncora YAML `x-runner`) com a imagem, `RUNNER_SCOPE=repo`, `EPHEMERAL=1`, `ACCESS_TOKEN` vindo do `.env`, `restart: always` e o `/var/run/docker.sock` montado. Cada serviço só define `REPO_URL` (e o nome).
-- Efêmero: cada container roda um job e sai; o `restart: always` sobe um novo, limpo.
+- Efêmero: cada registro roda um job; o `restart: always` reinicia o mesmo container (não é um container limpo: `$HOME`, `/tmp` e checkouts antigos permanecem até `docker compose up -d --force-recreate`).
 - `runner/.env.example`: o `ACCESS_TOKEN` (fine-grained, Administration: read and write e Metadata: read só nos repos privados). O `.env` real vai no `.gitignore`.
 - Seção no `README.md`: criar o token, copiar o `.env`, listar os repos no compose, `docker compose up -d`, e trocar `runs-on` para `self-hosted` nos workflows do repo.
 
 ## Riscos conhecidos
 
 - O `docker.sock` montado dá ao job controle do Docker do host. Aceito por serem repos próprios e privados; é o que faz o `docker.yml` funcionar.
+- O `ACCESS_TOKEN` fica na configuração do container e um job lê pelo socket (`docker inspect`): é a mesma fronteira de confiança do socket, mas o token alcança todos os repos listados.
 - O runner só pega jobs com a máquina ligada e o Docker rodando.
 
 ## Para quem implementar

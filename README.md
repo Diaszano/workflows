@@ -78,7 +78,9 @@ Repositórios privados gastam os minutos do GitHub Actions; um runner próprio n
 4. `docker compose -f runner/compose.yml up -d`. O runner aparece em Settings → Actions → Runners do repositório.
 5. No repositório, troque os jobs para `runs-on: self-hosted` e passe `runs-on: self-hosted` aos workflows reutilizáveis deste repositório. O input também aceita um array JSON de labels, como `'["self-hosted","linux"]'`. Jobs `macos-latest` continuam nos runners do GitHub.
 
-Cada job roda num container novo (o runner é efêmero e o Docker sobe outro em seguida). O socket do Docker do host fica acessível aos jobs, então use só em repositórios seus. O runner só pega jobs com a máquina ligada e o Docker rodando.
+O runner é efêmero: cada job usa um registro novo no GitHub, mas o Docker reinicia o **mesmo** container, então arquivos de `$HOME`, `/tmp` e checkouts antigos permanecem entre os jobs. Para limpar tudo, recrie os containers: `docker compose -f runner/compose.yml up -d --force-recreate`.
+
+Os jobs têm acesso ao socket do Docker do host, o que equivale a acesso de administrador à máquina. Por esse socket, um job também consegue ler o `ACCESS_TOKEN` (`docker inspect`), um token com Administration nos seus repositórios privados. Use só em repositórios seus e de confiança, e com um token restrito a eles. O runner só pega jobs com a máquina ligada e o Docker rodando.
 
 ## Padrão dos repositórios
 

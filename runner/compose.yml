@@ -12,7 +12,7 @@ x-runner: &runner
     RANDOM_RUNNER_SUFFIX: 'true'
     # The runner version comes from the image tag
     DISABLE_AUTO_UPDATE: '1'
-    # Keep the token out of the jobs' environment
+    # Unsets the token in the runner process; jobs can still read it with docker inspect through the socket
     UNSET_CONFIG_VARS: 'true'
 
 services:
