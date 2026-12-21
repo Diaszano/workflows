@@ -7,6 +7,10 @@ name: Security
 on:
   workflow_call:
     inputs:
+      runs-on:
+        description: Runner of the secret scan and dependency review jobs
+        type: string
+        default: ubuntu-latest
       gitleaks:
         description: Scan the history for secrets
         type: boolean
@@ -44,7 +48,7 @@ jobs:
   gitleaks:
     name: Secret scan
     if: inputs.gitleaks
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 10
     steps:
       - name: Checkout full history
@@ -63,7 +67,7 @@ jobs:
     name: Dependency review
     # The dependency review API is not available to private repositories on the free plan
     if: inputs.dependency-review && github.event_name == 'pull_request' && !github.event.repository.private
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 10
     steps:
       - name: Checkout repository

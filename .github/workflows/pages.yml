@@ -6,6 +6,10 @@ name: Pages
 on:
   workflow_call:
     inputs:
+      runs-on:
+        description: Runner of the jobs
+        type: string
+        default: ubuntu-latest
       build:
         description: Command that builds the site, e.g. `bun run build` or `mise run build`
         required: true
@@ -45,7 +49,7 @@ permissions:
 jobs:
   build:
     name: Build
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 15
     steps:
       - name: Checkout repository
@@ -91,7 +95,7 @@ jobs:
   deploy:
     name: Deploy
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 10
     permissions:
       pages: write
