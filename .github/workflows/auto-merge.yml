@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       runs-on:
-        description: Runner of the jobs
+        description: Runner of the jobs; a label or a JSON array of labels
         type: string
         default: ubuntu-latest
     secrets:
@@ -24,7 +24,7 @@ jobs:
   enable:
     name: Enable auto-merge
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
-    runs-on: ${{ inputs.runs-on }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 5
     steps:
       # A merge made with GITHUB_TOKEN does not trigger the release workflow; the app's does
@@ -44,7 +44,7 @@ jobs:
   update:
     name: Update branches
     if: github.event_name == 'push'
-    runs-on: ${{ inputs.runs-on }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 5
     steps:
       # The app token makes the update trigger CI on the pull request; GITHUB_TOKEN would not

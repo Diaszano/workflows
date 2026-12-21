@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       runs-on:
-        description: Runner of the secret scan and dependency review jobs
+        description: Runner of the secret scan and dependency review jobs; a label or a JSON array of labels
         type: string
         default: ubuntu-latest
       gitleaks:
@@ -36,7 +36,7 @@ on:
         type: string
         default: security-extended
       codeql-runs-on:
-        description: Runner of the CodeQL job, e.g. macos-latest for Swift
+        description: Runner of the CodeQL job, e.g. macos-latest for Swift; a label or a JSON array of labels
         type: string
         default: ubuntu-latest
       codeql-timeout-minutes:
@@ -48,7 +48,7 @@ jobs:
   gitleaks:
     name: Secret scan
     if: inputs.gitleaks
-    runs-on: ${{ inputs.runs-on }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 10
     steps:
       - name: Checkout full history
@@ -67,7 +67,7 @@ jobs:
     name: Dependency review
     # The dependency review API is not available to private repositories on the free plan
     if: inputs.dependency-review && github.event_name == 'pull_request' && !github.event.repository.private
-    runs-on: ${{ inputs.runs-on }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 10
     steps:
       - name: Checkout repository
@@ -83,7 +83,7 @@ jobs:
   codeql:
     name: CodeQL
     if: inputs.codeql-languages != ''
-    runs-on: ${{ inputs.codeql-runs-on }}
+    runs-on: ${{ startsWith(inputs.codeql-runs-on, '[') && fromJSON(inputs.codeql-runs-on) || inputs.codeql-runs-on }}
     timeout-minutes: ${{ inputs.codeql-timeout-minutes }}
     steps:
       - name: Checkout repository
