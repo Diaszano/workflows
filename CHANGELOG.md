@@ -1,3 +1,9 @@
+## [2.11.0](https://github.com/Diaszano/workflows/compare/v2.10.0...v2.11.0) (2026-12-21)
+
+### Features
+
+* **runner:** run one disposable container per job with dind ([#17](https://github.com/Diaszano/workflows/issues/17)) ([01b8b48](https://github.com/Diaszano/workflows/commit/01b8b48c46f98e2e18a32fa09b10e4601002dc93))
+
 ## [2.10.0](https://github.com/Diaszano/workflows/compare/v2.9.0...v2.10.0) (2026-12-21)
 
 ### Features
