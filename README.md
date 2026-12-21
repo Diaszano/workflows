@@ -81,6 +81,7 @@ Como funciona:
 
 - **Um container novo por job.** O `run.sh` usa `docker compose run --rm`: checkouts, `$HOME` e `/tmp` somem a cada job. As imagens ficam no volume do `dind` e no cache do Docker.
 - **Docker dos jobs.** O runner usa um daemon `dind` próprio, não o socket do host, e compartilha a rede dele: uma porta publicada por um job (`docker run -p`, testcontainers) responde em `127.0.0.1`. O `run.sh` poda os containers do `dind` entre os jobs.
+- **Workspace.** Fica em `/home/runner/work`, como nos runners do GitHub: algumas actions, como o `gitleaks-action`, assumem o workspace dentro do `$HOME`.
 - **Token.** O container recebe só um token de registro de 1h, gerado pelo `run.sh` a cada ciclo. O `GH_TOKEN` fica no host e um job não o alcança.
 - **Encerrar.** Ctrl-C ou SIGTERM remove o container, o `dind` e o registro do runner. O volume de imagens fica; para apagá-lo também, `docker compose -p gh-<repo> -f runner/compose.yml down -v`.
 
