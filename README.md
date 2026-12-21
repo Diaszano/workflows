@@ -29,6 +29,7 @@ As duas estão em [`actions/pr-checks/check.sh`](actions/pr-checks/check.sh), co
 | [`pages.yml`](.github/workflows/pages.yml) | workflow reutilizável | Compila um site estático com as ferramentas do `mise.toml` e publica no GitHub Pages; devolve `url` |
 | [`docker.yml`](.github/workflows/docker.yml) | workflow reutilizável | Compila a imagem de uma versão publicada e envia ao GHCR com as tags `X.Y.Z`, `X.Y`, `X` e `latest`; com `scan`, só publica as tags depois de uma varredura Trivy limpa e nunca altera uma versão já publicada; SBOM opcional anexado ao release |
 | [`security.yml`](.github/workflows/security.yml) | workflow reutilizável | Gitleaks, dependency review dos PRs e CodeQL. Auditorias de uma linguagem só (`govulncheck`, `cargo audit`) ficam na task `ci` |
+| [`runner/`](runner/compose.yml) | exemplo | Sobe runners próprios em Docker, um por repositório privado |
 | [`templates/`](templates) | modelos | `ci.yml`, `release.yml`, `mise-tools.yml`, `auto-merge.yml`, `pages.yml`, `security.yml`, `dependabot.yml`, `releaserc.json`, `actionlint.yaml` e um `mise.toml` por linguagem |
 
 As regras de PR e o setup são actions, e não workflows reutilizáveis, para que os jobs continuem se chamando `pr-checks` e `quality`: são esses os nomes que o ruleset da `main` exige em cada repositório.
@@ -66,6 +67,18 @@ As regras de PR e o setup são actions, e não workflows reutilizáveis, para qu
 - o app instalado nele, com permissão de escrita em Contents e Pull requests e na lista de bypass do ruleset da `main`;
 - a variável `RELEASE_APP_ID` (o Client ID do app);
 - o secret `RELEASE_APP_PRIVATE_KEY`.
+
+## Runner próprio
+
+Repositórios privados gastam os minutos do GitHub Actions; um runner próprio não gasta. Os repositórios públicos ficam nos runners do GitHub, que são gratuitos, e um runner local neles deixaria o PR de um fork rodar código na sua máquina.
+
+1. Crie um [token fine-grained](https://github.com/settings/personal-access-tokens/new) só com os repositórios privados e as permissões Administration (read and write) e Metadata (read).
+2. `cp runner/.env.example runner/.env` e preencha o `ACCESS_TOKEN`. O `.env` não vai para o git.
+3. Em [`runner/compose.yml`](runner/compose.yml), deixe um serviço por repositório: copie o bloco de exemplo e troque o nome e o `REPO_URL`. Em conta pessoal o runner é registrado por repositório.
+4. `docker compose -f runner/compose.yml up -d`. O runner aparece em Settings → Actions → Runners do repositório.
+5. No repositório, troque os jobs para `runs-on: self-hosted` e passe `runs-on: self-hosted` aos workflows reutilizáveis deste repositório. O input também aceita um array JSON de labels, como `'["self-hosted","linux"]'`. Jobs `macos-latest` continuam nos runners do GitHub.
+
+Cada job roda num container novo (o runner é efêmero e o Docker sobe outro em seguida). O socket do Docker do host fica acessível aos jobs, então use só em repositórios seus. O runner só pega jobs com a máquina ligada e o Docker rodando.
 
 ## Padrão dos repositórios
 
