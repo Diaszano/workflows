@@ -1,3 +1,9 @@
+## [2.9.0](https://github.com/Diaszano/workflows/compare/v2.8.0...v2.9.0) (2026-12-21)
+
+### Features
+
+* **workflows:** add the runs-on input to the remaining workflows ([#14](https://github.com/Diaszano/workflows/issues/14)) ([c5f5490](https://github.com/Diaszano/workflows/commit/c5f549010eb649a327ebb0b3cfaa08d3f2b70154))
+
 ## [2.8.0](https://github.com/Diaszano/workflows/compare/v2.7.0...v2.8.0) (2026-12-19)
 
 ### Features
