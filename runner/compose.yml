@@ -1,0 +1,25 @@
+# Self-hosted GitHub Actions runners, one per private repository.
+# Setup and usage: "Runner próprio" in the README.
+x-runner: &runner
+  image: myoung34/github-runner:2.339.1-ubuntu-noble
+  restart: always
+  volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+  environment: &runner-env
+    ACCESS_TOKEN: ${ACCESS_TOKEN:?copie .env.example para .env e preencha o token}
+    RUNNER_SCOPE: repo
+    EPHEMERAL: 'true'
+    RANDOM_RUNNER_SUFFIX: 'true'
+    # The runner version comes from the image tag
+    DISABLE_AUTO_UPDATE: '1'
+    # Unsets the token in the runner process; jobs can still read it with docker inspect through the socket
+    UNSET_CONFIG_VARS: 'true'
+
+services:
+  # One service per private repository: copy this block, change the name and REPO_URL
+  meu-repo-privado:
+    <<: *runner
+    environment:
+      <<: *runner-env
+      REPO_URL: https://github.com/Diaszano/meu-repo-privado
+      RUNNER_NAME_PREFIX: meu-repo-privado

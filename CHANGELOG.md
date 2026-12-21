@@ -1,3 +1,9 @@
+## [2.10.0](https://github.com/Diaszano/workflows/compare/v2.9.0...v2.10.0) (2026-12-21)
+
+### Features
+
+* **runner:** add a docker self-hosted runner and runs-on label arrays ([#15](https://github.com/Diaszano/workflows/issues/15)) ([86b193b](https://github.com/Diaszano/workflows/commit/86b193bda96e47c6fbe896f5aaf7ac6a0624b57d))
+
 ## [2.9.0](https://github.com/Diaszano/workflows/compare/v2.8.0...v2.9.0) (2026-12-21)
 
 ### Features

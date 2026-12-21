@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       runs-on:
-        description: Runner of the release job
+        description: Runner of the release job; a label or a JSON array of labels
         type: string
         default: ubuntu-latest
       tools:
@@ -45,7 +45,7 @@ permissions:
 jobs:
   release:
     name: Release
-    runs-on: ${{ inputs.runs-on }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 30
     # Pushes, tags, releases and comments go through the release app token, which can
     # bypass the default branch ruleset; the job's own GITHUB_TOKEN only reads

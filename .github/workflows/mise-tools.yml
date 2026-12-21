@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       runs-on:
-        description: Runner of the job; use a macOS one when the validation needs it
+        description: Runner of the job; use a macOS one when the validation needs it; a label or a JSON array of labels
         type: string
         default: ubuntu-latest
       install:
@@ -36,7 +36,7 @@ jobs:
   update:
     name: Bump tools
     if: github.ref_name == github.event.repository.default_branch
-    runs-on: ${{ inputs.runs-on }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 30
     # The branch and the pull request go through the release app token
     permissions:

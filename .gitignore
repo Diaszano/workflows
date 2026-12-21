@@ -11,3 +11,6 @@ node_modules/
 __pycache__/
 .superpowers/
 .worktrees/
+
+# Self-hosted runner token
+runner/.env
