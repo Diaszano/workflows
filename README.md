@@ -73,14 +73,24 @@ As regras de PR e o setup são actions, e não workflows reutilizáveis, para qu
 Repositórios privados gastam os minutos do GitHub Actions; um runner próprio não gasta. Os repositórios públicos ficam nos runners do GitHub, que são gratuitos, e um runner local neles deixaria o PR de um fork rodar código na sua máquina.
 
 1. Crie um [token fine-grained](https://github.com/settings/personal-access-tokens/new) só com os repositórios privados e as permissões Administration (read and write) e Metadata (read).
-2. `cp runner/.env.example runner/.env` e preencha o `ACCESS_TOKEN`. O `.env` não vai para o git.
-3. Em [`runner/compose.yml`](runner/compose.yml), deixe um serviço por repositório: copie o bloco de exemplo e troque o nome e o `REPO_URL`. Em conta pessoal o runner é registrado por repositório.
-4. `docker compose -f runner/compose.yml up -d`. O runner aparece em Settings → Actions → Runners do repositório.
-5. No repositório, troque os jobs para `runs-on: self-hosted` e passe `runs-on: self-hosted` aos workflows reutilizáveis deste repositório. O input também aceita um array JSON de labels, como `'["self-hosted","linux"]'`. Jobs `macos-latest` continuam nos runners do GitHub.
+2. `cp runner/.env.example runner/.env` e preencha o `GH_TOKEN` (o `.env` não vai para o git). Se você já fez `gh auth login` com uma conta que administra os repositórios, pode pular este passo.
+3. `runner/run.sh <repo>`, um por repositório (em conta pessoal o runner é registrado por repositório). O runner aparece em Settings → Actions → Runners. Para manter ligado no boot, use o `systemd` com `ExecStart=/caminho/runner/run.sh <repo>` e `Restart=always` (não testado).
+4. No repositório, troque os jobs para `runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["ubuntu-latest"]') }}` e passe `runs-on: ${{ vars.RUNNER_LABELS || 'ubuntu-latest' }}` aos workflows reutilizáveis deste repositório. Sem a variável tudo roda no GitHub; `gh variable set RUNNER_LABELS --body '["self-hosted"]'` liga o runner e `gh variable delete RUNNER_LABELS` volta ao GitHub. Jobs `macos-latest` continuam nos runners do GitHub.
 
-O runner é efêmero: cada job usa um registro novo no GitHub, mas o Docker reinicia o **mesmo** container, então arquivos de `$HOME`, `/tmp` e checkouts antigos permanecem entre os jobs. Para limpar tudo, recrie os containers: `docker compose -f runner/compose.yml up -d --force-recreate`.
+Como funciona:
 
-Os jobs têm acesso ao socket do Docker do host, o que equivale a acesso de administrador à máquina. Por esse socket, um job também consegue ler o `ACCESS_TOKEN` (`docker inspect`), um token com Administration nos seus repositórios privados. Use só em repositórios seus e de confiança, e com um token restrito a eles. O runner só pega jobs com a máquina ligada e o Docker rodando.
+- **Um container novo por job.** O `run.sh` usa `docker compose run --rm`: checkouts, `$HOME` e `/tmp` somem a cada job. As imagens ficam no volume do `dind` e no cache do Docker.
+- **Docker dos jobs.** O runner usa um daemon `dind` próprio, não o socket do host, e compartilha a rede dele: uma porta publicada por um job (`docker run -p`, testcontainers) responde em `127.0.0.1`. O `run.sh` poda os containers do `dind` entre os jobs.
+- **Token.** O container recebe só um token de registro de 1h, gerado pelo `run.sh` a cada ciclo. O `GH_TOKEN` fica no host e um job não o alcança.
+- **Encerrar.** Ctrl-C ou SIGTERM remove o container, o `dind` e o registro do runner. O volume de imagens fica; para apagá-lo também, `docker compose -p gh-<repo> -f runner/compose.yml down -v`.
+
+Limites:
+
+- O `dind` roda com `privileged: true`: isola do Docker do host, mas privilégio de container não é isolamento perfeito.
+- A imagem é a do `myoung34/github-runner` (Ubuntu 24.04), não a imagem de runner do GitHub: `ImageOS` vem vazio e as ferramentas pré-instaladas diferem. Os workflows deste repositório instalam o que precisam pelo `mise`.
+- Um job por vez em cada `run.sh`. Jobs que montam o workspace como volume (`container:`, `docker run -v $GITHUB_WORKSPACE`) veem uma pasta vazia, porque o volume é resolvido no `dind`.
+- Testado em Mac arm64 com `callia-backend` (`mise run ci`, testcontainers) e `callia-admin` (Playwright com mocks). Não testado em Linux x64, com KVM (emulador Android) nem com jobs em paralelo.
+- O runner só pega jobs com a máquina ligada e o Docker rodando.
 
 ## Padrão dos repositórios
 
