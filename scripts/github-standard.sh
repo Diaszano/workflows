@@ -51,6 +51,16 @@ send PATCH "$api" '{
 send PUT "$api/actions/permissions/workflow" \
   '{"default_workflow_permissions": "read", "can_approve_pull_request_reviews": false}'
 
+# Workflows from other people's fork pull requests never run on their own: public repositories
+# wait for approval on every outside contributor, private ones do not run them at all
+if [[ $visibility == public ]]; then
+  send PUT "$api/actions/permissions/fork-pr-contributor-approval" \
+    '{"approval_policy": "all_external_contributors"}'
+else
+  send PUT "$api/actions/permissions/fork-pr-workflows-private-repos" \
+    '{"run_workflows_from_fork_pull_requests": false}'
+fi
+
 send PUT "$api/vulnerability-alerts"
 send PUT "$api/automated-security-fixes"
 if [[ $visibility == public ]]; then
