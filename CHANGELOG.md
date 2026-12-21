@@ -1,3 +1,9 @@
+## [2.11.1](https://github.com/Diaszano/workflows/compare/v2.11.0...v2.11.1) (2026-12-21)
+
+### Bug Fixes
+
+* **runner:** keep the workspace under HOME like GitHub-hosted runners ([#18](https://github.com/Diaszano/workflows/issues/18)) ([902013e](https://github.com/Diaszano/workflows/commit/902013e3b7e1f54f6e804ed9474677ec67f0b44d))
+
 ## [2.11.0](https://github.com/Diaszano/workflows/compare/v2.10.0...v2.11.0) (2026-12-21)
 
 ### Features
