@@ -67,6 +67,8 @@ Fica de fora onde não há checks obrigatórios (`DIRECT_PUSH=1`): lá o auto-me
 | :--- | :--- |
 | Permissão padrão do `GITHUB_TOKEN` | leitura; cada job pede o que precisa |
 | Actions aprovarem pull requests | desligado |
+| Workflows de PRs de fork, repositórios públicos | aprovação manual para todo colaborador externo (`all_external_contributors`) |
+| Workflows de PRs de fork, repositórios privados | não rodam |
 
 ## Segurança
 
