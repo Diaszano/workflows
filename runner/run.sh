@@ -33,10 +33,13 @@ docker compose -p "$P" "${FILES[@]}" up -d dind || exit 1
 while true; do
   RUNNER_TOKEN=$(gh api -X POST "repos/$OWNER/$REPO/actions/runners/registration-token" --jq .token) || { sleep 15; continue; }
   export RUNNER_TOKEN
-  prepare_work "$P" "${FILES[@]}" || { sleep 15; continue; }
+  # Own workdir per job: see prepare-work.sh
+  export RUNNER_WORKDIR="/home/runner/work/job-$$-$RANDOM"
+  prepare_work "$P" "$RUNNER_WORKDIR" "${FILES[@]}" || { sleep 15; continue; }
   # Em background + wait: o bash só trata o sinal quando o comando em foreground termina; com wait, na hora
   docker compose -p "$P" "${FILES[@]}" run --rm -T runner &
   wait $!
+  drop_work "$P" "$RUNNER_WORKDIR" "${FILES[@]}" >/dev/null 2>&1
   docker compose -p "$P" "${FILES[@]}" exec -T dind docker system prune -f >/dev/null 2>&1   # containers e redes órfãos; imagens ficam
   sleep 2
 done

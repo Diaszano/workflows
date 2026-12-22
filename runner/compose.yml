@@ -23,7 +23,8 @@ services:
       RUNNER_TOKEN: ${RUNNER_TOKEN:-}
       RUNNER_SCOPE: repo
       # Mesmo layout do GitHub-hosted: algumas actions (gitleaks-action) assumem o workspace dentro de $HOME
-      RUNNER_WORKDIR: /home/runner/work
+      # run.sh sets one directory per job inside the shared volume
+      RUNNER_WORKDIR: ${RUNNER_WORKDIR:-/home/runner/work}
       EPHEMERAL: 'true'
       RUN_AS_ROOT: 'false'
       LABELS: ${LABELS:-docker}
