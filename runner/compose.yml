@@ -9,6 +9,8 @@ services:
       DOCKER_TLS_CERTDIR: ''
     volumes:
       - dind-data:/var/lib/docker
+      # Same path as in the runner: a job's `docker run -v $GITHUB_WORKSPACE/...` resolves here, in the dind
+      - work:/home/runner/work
 
   runner:
     image: myoung34/github-runner:2.339.1-ubuntu-noble
@@ -30,6 +32,9 @@ services:
       DISABLE_AUTO_UPDATE: '1'
       UNSET_CONFIG_VARS: 'true'
       DOCKER_HOST: tcp://127.0.0.1:2375
+    volumes:
+      - work:/home/runner/work
 
 volumes:
   dind-data:
+  work:

@@ -1,0 +1,6 @@
+# Added by run.sh when the host has /dev/kvm (Linux x64): the Android emulator runs inside the runner container.
+# The host must make /dev/kvm mode 0666 (README, "Runner próprio"), since the job runs as a non-root user.
+services:
+  runner:
+    devices:
+      - /dev/kvm:/dev/kvm
