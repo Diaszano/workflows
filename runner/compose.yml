@@ -5,6 +5,10 @@ services:
   dind:
     image: docker:29.10.2-dind
     privileged: true
+    # Os containers dos jobs (testcontainers, `docker run`) rodam dentro do dind: estes limites são o total deles,
+    # somado entre as réplicas. 0 = sem limite.
+    cpus: ${DIND_CPUS:-0}
+    mem_limit: ${DIND_MEMORY:-0}
     environment:
       DOCKER_TLS_CERTDIR: ''
     volumes:
@@ -13,7 +17,16 @@ services:
       - work:/home/runner/work
 
   runner:
-    image: myoung34/github-runner:2.339.1-ubuntu-noble
+    image: gh-runner:local
+    build:
+      context: .
+      target: runner
+    # Por réplica. 0 = sem limite.
+    cpus: ${RUNNER_CPUS:-0}
+    mem_limit: ${RUNNER_MEMORY:-0}
+    pids_limit: ${RUNNER_PIDS:--1}
+    # O padrão do Docker (64 MB) derruba Chrome/Playwright e o emulador
+    shm_size: ${RUNNER_SHM_SIZE:-2gb}
     # Compartilha a rede do dind: as portas publicadas pelos jobs respondem em 127.0.0.1
     network_mode: service:dind
     depends_on: [dind]
