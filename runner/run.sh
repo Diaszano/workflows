@@ -10,13 +10,18 @@ REPO="${1:?uso: $0 <repo>}"
 OWNER="${OWNER:-Diaszano}"
 P="gh-$REPO"
 export REPO OWNER RUNNER_NAME_PREFIX="docker-$REPO"
+FILES=(-f compose.yml)
+# Emulador Android: só em host com KVM (Linux x64)
+[ -c /dev/kvm ] && FILES+=(-f compose.kvm.yml)
+# shellcheck source=SCRIPTDIR/prepare-work.sh
+. ./prepare-work.sh
 
 cleanup() {
   trap - EXIT INT TERM
   ids=$(docker ps -aq --filter "label=com.docker.compose.project=$P" --filter "label=com.docker.compose.service=runner")
   # shellcheck disable=SC2086 # $ids é uma lista de IDs: o word splitting é intencional
   [ -z "$ids" ] || docker rm -f $ids >/dev/null 2>&1
-  docker compose -p "$P" down --remove-orphans >/dev/null 2>&1
+  docker compose -p "$P" "${FILES[@]}" down --remove-orphans >/dev/null 2>&1
   for id in $(gh api "repos/$OWNER/$REPO/actions/runners" --jq ".runners[]|select(.name|startswith(\"$RUNNER_NAME_PREFIX\"))|.id" 2>/dev/null); do
     gh api -X DELETE "repos/$OWNER/$REPO/actions/runners/$id" >/dev/null 2>&1
   done
@@ -24,13 +29,14 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM   # o exit dispara o trap de EXIT
 
-docker compose -p "$P" up -d dind || exit 1
+docker compose -p "$P" "${FILES[@]}" up -d dind || exit 1
 while true; do
   RUNNER_TOKEN=$(gh api -X POST "repos/$OWNER/$REPO/actions/runners/registration-token" --jq .token) || { sleep 15; continue; }
   export RUNNER_TOKEN
+  prepare_work "$P" "${FILES[@]}" || { sleep 15; continue; }
   # Em background + wait: o bash só trata o sinal quando o comando em foreground termina; com wait, na hora
-  docker compose -p "$P" run --rm -T runner &
+  docker compose -p "$P" "${FILES[@]}" run --rm -T runner &
   wait $!
-  docker compose -p "$P" exec -T dind docker system prune -f >/dev/null 2>&1   # containers e redes órfãos; imagens ficam
+  docker compose -p "$P" "${FILES[@]}" exec -T dind docker system prune -f >/dev/null 2>&1   # containers e redes órfãos; imagens ficam
   sleep 2
 done
