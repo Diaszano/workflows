@@ -2,11 +2,11 @@
 # The host must make /dev/kvm mode 0666 (README, "Runner próprio"), since the job runs as a non-root user.
 services:
   runner:
-    # Built locally by run.sh: the runner image plus the emulator's system libraries
+    # Built locally by run.sh: the runner image plus the emulator's system libraries (Dockerfile, target android)
     image: gh-runner-android:local
     build:
       context: .
-      dockerfile: android.Dockerfile
+      target: android
     devices:
       - /dev/kvm:/dev/kvm
     volumes:

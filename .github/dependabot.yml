@@ -31,3 +31,15 @@ updates:
       # The runner image does not reach consumers, so no release
       prefix: 'chore'
       include: 'scope'
+  - package-ecosystem: 'docker'
+    directory: '/runner'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '09:00'
+      timezone: 'America/Sao_Paulo'
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: 'chore'
+      include: 'scope'
