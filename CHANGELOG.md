@@ -1,3 +1,14 @@
+## [2.12.0](https://github.com/Diaszano/workflows/compare/v2.11.2...v2.12.0) (2026-12-22)
+
+### Features
+
+* **runner:** android runner image and per-runner SDK volume ([#21](https://github.com/Diaszano/workflows/issues/21)) ([21b69a1](https://github.com/Diaszano/workflows/commit/21b69a111dc8cd9c358962ef064edea7d9eb8584))
+* **runner:** single Dockerfile, replicas and resource limits ([#23](https://github.com/Diaszano/workflows/issues/23)) ([d1821f8](https://github.com/Diaszano/workflows/commit/d1821f8d1866f3ca12449265927ae9885cc6ce60))
+
+### Bug Fixes
+
+* **runner:** give each job its own workdir in the shared volume ([#20](https://github.com/Diaszano/workflows/issues/20)) ([31ef577](https://github.com/Diaszano/workflows/commit/31ef5775f65d2e52998e98bd441b0fcbfcfa44bf))
+
 ## [2.11.2](https://github.com/Diaszano/workflows/compare/v2.11.1...v2.11.2) (2026-12-22)
 
 ### Bug Fixes
