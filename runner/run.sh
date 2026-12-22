@@ -15,6 +15,7 @@ FILES=(-f compose.yml)
 [ -c /dev/kvm ] && FILES+=(-f compose.kvm.yml)
 # shellcheck source=SCRIPTDIR/prepare-work.sh
 . ./prepare-work.sh
+if [ "${#FILES[@]}" -gt 1 ]; then android_sdk_volume "$P" || { echo "no free Android SDK slot" >&2; exit 1; }; fi
 
 cleanup() {
   trap - EXIT INT TERM
@@ -29,6 +30,8 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM   # o exit dispara o trap de EXIT
 
+# Android image (compose.kvm.yml): build or refresh it once per run.sh start
+[ "${#FILES[@]}" -gt 1 ] && { docker compose -p "$P" "${FILES[@]}" build -q runner || exit 1; }
 docker compose -p "$P" "${FILES[@]}" up -d dind || exit 1
 while true; do
   RUNNER_TOKEN=$(gh api -X POST "repos/$OWNER/$REPO/actions/runners/registration-token" --jq .token) || { sleep 15; continue; }
