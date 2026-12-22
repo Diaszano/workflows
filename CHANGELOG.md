@@ -1,3 +1,9 @@
+## [2.11.2](https://github.com/Diaszano/workflows/compare/v2.11.1...v2.11.2) (2026-12-22)
+
+### Bug Fixes
+
+* **runner:** share the workspace with dind and pass /dev/kvm ([#19](https://github.com/Diaszano/workflows/issues/19)) ([8d3d7e4](https://github.com/Diaszano/workflows/commit/8d3d7e40c889c0528076a9d2449d5e49ded0a3e1))
+
 ## [2.11.1](https://github.com/Diaszano/workflows/compare/v2.11.0...v2.11.1) (2026-12-21)
 
 ### Bug Fixes
