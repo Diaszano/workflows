@@ -1,3 +1,9 @@
+## [2.13.0](https://github.com/Diaszano/workflows/compare/v2.12.0...v2.13.0) (2026-12-23)
+
+### Features
+
+* add pre-release and Android APK workflows ([#24](https://github.com/Diaszano/workflows/issues/24)) ([da187d8](https://github.com/Diaszano/workflows/commit/da187d8db17050f01805538767adf3d956e75948))
+
 ## [2.12.0](https://github.com/Diaszano/workflows/compare/v2.11.2...v2.12.0) (2026-12-22)
 
 ### Features
