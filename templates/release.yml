@@ -42,3 +42,34 @@ jobs:
   #   with:
   #     ref: ${{ needs.release.outputs.tag }}
   #     version: ${{ needs.release.outputs.version }}
+  #
+  # To also get a build of the merges that publish no version, add a pre-release and let the
+  # publishing jobs take whichever of the two exists:
+  #
+  # prerelease:
+  #   needs: release
+  #   if: ${{ !cancelled() && needs.release.result != 'failure' && needs.release.outputs.released != 'true' }}
+  #   uses: Diaszano/workflows/.github/workflows/prerelease.yml@v2
+  #   with:
+  #     sha: ${{ github.sha }}
+  #   secrets:
+  #     RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+  #
+  # An Android app goes through the shared workflow, with the signing key in the four secrets:
+  #
+  # apk:
+  #   needs: [release, prerelease]
+  #   if: ${{ !cancelled() && (needs.release.outputs.tag || needs.prerelease.outputs.tag) }}
+  #   permissions:
+  #     contents: write
+  #   uses: Diaszano/workflows/.github/workflows/android-apk.yml@v2
+  #   with:
+  #     ref: ${{ needs.release.outputs.tag || needs.prerelease.outputs.tag }}
+  #     version: ${{ needs.release.outputs.version || needs.prerelease.outputs.version }}
+  #     apk: app/build/outputs/apk/release/app-release.apk
+  #     name: my-app
+  #   secrets:
+  #     ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+  #     ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+  #     ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+  #     ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

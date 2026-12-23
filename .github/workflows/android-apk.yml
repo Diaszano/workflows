@@ -1,0 +1,113 @@
+# Reusable: builds the signed APK of a release or pre-release and attaches it to that GitHub release.
+# The caller grants contents: write. See templates/release.yml.
+name: Android APK
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: Runner of the job; a label or a JSON array of labels
+        type: string
+        default: ubuntu-latest
+      ref:
+        description: Tag to build; its GitHub release receives the APK
+        required: true
+        type: string
+      version:
+        description: Version without any prefix, e.g. 1.2.3; the build command reads it as $VERSION
+        required: true
+        type: string
+      install:
+        description: Command that installs the Android SDK packages
+        type: string
+        default: mise run setup
+      build:
+        description: Command that builds the APK, signed with the ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD variables
+        type: string
+        default: mise run build:release
+      build-env:
+        description: Extra variables of the build, one KEY=value per line. They end up in the APK, so no secrets
+        type: string
+        default: ''
+      apk:
+        description: Path of the APK the build writes
+        required: true
+        type: string
+      name:
+        description: The APK is published as <name>-<version>.apk
+        required: true
+        type: string
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        required: true
+      ANDROID_KEY_ALIAS:
+        required: true
+      ANDROID_KEY_PASSWORD:
+        required: true
+
+jobs:
+  apk:
+    name: Build APK
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      # Not actions/setup of this repository: a reusable workflow cannot reference it at its own ref
+      - name: Install mise tools
+        uses: jdx/mise-action@v5
+
+      - name: Restore the Gradle cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/caches
+          key: apk-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: apk-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install Android SDK packages
+        shell: bash
+        env:
+          INSTALL: ${{ inputs.install }}
+        run: bash -euo pipefail -c "$INSTALL"
+
+      - name: Set the build variables
+        if: inputs.build-env != ''
+        shell: bash
+        env:
+          BUILD_ENV: ${{ inputs.build-env }}
+        run: printf '%s\n' "$BUILD_ENV" >> "$GITHUB_ENV"
+
+      - name: Build the signed APK
+        shell: bash
+        env:
+          BUILD: ${{ inputs.build }}
+          VERSION: ${{ inputs.version }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
+          (umask 077 && base64 -d <<< "${KEYSTORE_BASE64:?secret is not set}" > "$ANDROID_KEYSTORE_FILE")
+          bash -euo pipefail -c "$BUILD"
+
+      - name: Attach the APK to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REF: ${{ inputs.ref }}
+          APK: ${{ inputs.apk }}
+          FILE: ${{ inputs.name }}-${{ inputs.version }}.apk
+        run: |
+          set -euo pipefail
+          cp "$APK" "$RUNNER_TEMP/$FILE"
+          gh release upload "$REF" "$RUNNER_TEMP/$FILE" --clobber

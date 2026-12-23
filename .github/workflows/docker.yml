@@ -1,5 +1,5 @@
 # Reusable: builds the image of a released version and pushes it to GHCR, tagged X.Y.Z, X.Y,
-# X (from 1.0 on) and latest. Hang it on the outputs of release.yml; see templates/release.yml.
+# X (from 1.0 on) and latest; a pre-release (X.Y.Z-pre.N) only gets its own tag. Hang it on the outputs of release.yml; see templates/release.yml.
 # With `scan`, the build only pushes sha-<commit>; the release tags are created after a Trivy
 # scan of every platform finds nothing HIGH or CRITICAL, and a published version never changes.
 # No `permissions` here, so the job gets what the caller grants: packages: write always, and
@@ -31,6 +31,10 @@ on:
         default: .
       dockerfile:
         description: Path of the Dockerfile. Empty uses <context>/Dockerfile
+        type: string
+        default: ''
+      build-args:
+        description: Extra build arguments, one KEY=value per line. They end up in the image, so no secrets
         type: string
         default: ''
       platforms:
@@ -120,7 +124,7 @@ jobs:
             type=semver,pattern=v{{version}},value=${{ inputs.version }},enable=${{ inputs.tag-v-prefix }}
             type=semver,pattern={{major}}.{{minor}},value=${{ inputs.version }}
             type=semver,pattern={{major}},value=${{ inputs.version }},enable=${{ inputs.tag-major-zero || !startsWith(inputs.version, '0.') }}
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ !contains(inputs.version, '-') }}
           labels: |
             org.opencontainers.image.revision=${{ steps.source.outputs.sha }}
 
@@ -138,6 +142,7 @@ jobs:
           build-args: |
             VERSION=${{ inputs.version }}
             REVISION=${{ steps.source.outputs.sha }}
+            ${{ inputs.build-args }}
           # Empty keeps the defaults of the action
           provenance: ${{ inputs.attestations && 'true' || '' }}
           sbom: ${{ inputs.attestations && 'true' || '' }}

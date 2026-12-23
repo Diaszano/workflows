@@ -1,0 +1,73 @@
+# Reusable: marks a commit of the default branch as a GitHub pre-release, <next patch>-pre.<run number>,
+# for the merges release.yml did not turn into a version. semantic-release ignores these tags.
+# See templates/release.yml.
+name: Pre-release
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: Runner of the job; a label or a JSON array of labels
+        type: string
+        default: ubuntu-latest
+      sha:
+        description: Commit to tag
+        required: true
+        type: string
+      tag-prefix:
+        description: What the tagFormat writes before the version, e.g. app-v
+        type: string
+        default: v
+    secrets:
+      RELEASE_APP_PRIVATE_KEY:
+        required: true
+    outputs:
+      tag:
+        description: Tag of the pre-release, e.g. v1.2.4-pre.57
+        value: ${{ jobs.prerelease.outputs.tag }}
+      version:
+        description: Version alone, e.g. 1.2.4-pre.57
+        value: ${{ jobs.prerelease.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  prerelease:
+    name: Pre-release
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.create.outputs.tag }}
+      version: ${{ steps.create.outputs.version }}
+    steps:
+      # The tag ruleset only lets the release app create version tags
+      - name: Generate release app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Create the pre-release
+        id: create
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ inputs.sha }}
+          PREFIX: ${{ inputs.tag-prefix }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          tags="$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/$PREFIX" --jq ".[].ref | ltrimstr(\"refs/tags/$PREFIX\")")"
+          last="$({ grep -xE '[0-9]+\.[0-9]+\.[0-9]+' <<< "$tags" || true; } | sort -V | tail -n 1)"
+          notes=(--generate-notes)
+          # Without it the notes would start at the previous pre-release
+          [ -z "$last" ] || notes+=(--notes-start-tag "$PREFIX$last")
+          last="${last:-0.0.0}"
+          version="${last%.*}.$((${last##*.} + 1))-pre.$RUN_NUMBER"
+          # Already there when the whole run is repeated
+          gh release view "$PREFIX$version" > /dev/null 2>&1 ||
+            gh release create "$PREFIX$version" --target "$SHA" --prerelease --title "$PREFIX$version" "${notes[@]}"
+          { echo "tag=$PREFIX$version"; echo "version=$version"; } >> "$GITHUB_OUTPUT"
