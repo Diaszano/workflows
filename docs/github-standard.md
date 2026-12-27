@@ -107,5 +107,3 @@ Cada repositório precisa do app instalado, da variável `RELEASE_APP_ID` e do s
 | `SpamBlocker` | `DIRECT_PUSH=1` | É um fork; exigir PR impede a sincronização com o upstream |
 | `TFT_eSPI_ESP8266` | `NO_QUALITY=1`, com `build`, `lint`, `arduino-lint`, `pio-pack`, `docs` e `analyze` | Os jobs próprios já cobrem o que o `quality` faria |
 | `netrack` | `TAG_PATTERN='netrack-v*.*.*'` | As tags têm o nome do pacote como prefixo |
-| `Containers` | `TAG_PATTERN='*.*.*'` | As tags não têm o prefixo `v` |
-| `bearos` | ainda sem o padrão | O branch padrão é um branch de feature; entra quando virar `main` |
