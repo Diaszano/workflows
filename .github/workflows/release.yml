@@ -22,7 +22,7 @@ on:
         type: string
         default: ''
       expected-sha:
-        description: Optional 40-char commit SHA that must match checked-out HEAD and remote default branch before releasing
+        description: Optional full commit SHA (40-char SHA-1 or 64-char SHA-256) that must match checked-out HEAD and remote default branch before releasing
         type: string
         default: ''
     secrets:
@@ -79,7 +79,7 @@ jobs:
           EXPECTED_SHA: ${{ inputs.expected-sha }}
         run: |
           set -euo pipefail
-          if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+          if [[ ! "$EXPECTED_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
             echo "::error::Invalid expected-sha format: '$EXPECTED_SHA'"
             exit 1
           fi
