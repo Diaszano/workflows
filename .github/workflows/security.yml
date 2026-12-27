@@ -91,16 +91,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # Before init: CodeQL traces the Go on PATH at that point, and a later install hides its tracer
+      - name: Install mise tools
+        if: inputs.codeql-build != ''
+        uses: jdx/mise-action@v5
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ inputs.codeql-languages }}
           queries: ${{ inputs.codeql-queries }}
           build-mode: ${{ inputs.codeql-build != '' && 'manual' || '' }}
-
-      - name: Install mise tools
-        if: inputs.codeql-build != ''
-        uses: jdx/mise-action@v5
 
       - name: Build for CodeQL
         if: inputs.codeql-build != ''
