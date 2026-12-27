@@ -1,3 +1,9 @@
+## [2.14.0](https://github.com/Diaszano/workflows/compare/v2.13.0...v2.14.0) (2026-12-27)
+
+### Features
+
+* **release:** accept SHA-256 commit IDs in expected-sha ([#25](https://github.com/Diaszano/workflows/issues/25)) ([a6764ce](https://github.com/Diaszano/workflows/commit/a6764ce1e27f6638c771ac70c1416f3b56e8e95f))
+
 ## [2.13.0](https://github.com/Diaszano/workflows/compare/v2.12.0...v2.13.0) (2026-12-23)
 
 ### Features
