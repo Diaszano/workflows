@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Migrate 4 downstream consumer repositories (`awesome-codex-agents`, `NerdFonts`, `beartop`, `sdpro`) to consume centralized reusable workflows from `Diaszano/workflows@v1`.
+**Goal:** Migrate 4 downstream consumer repositories (`catalogo-agentes`, `NerdFonts`, `app-desktop`, `app-firmware`) to consume centralized reusable workflows from `Diaszano/workflows@v1`.
 
 **Architecture:** Replace monolithic and missing CI configurations with concise caller workflows referencing `Diaszano/workflows/.github/workflows/<workflow>.yml@v1`, maintaining least-privilege permissions, concurrency cancellation, and branch filters.
 
@@ -19,10 +19,10 @@
 
 ---
 
-### Task 1: Migrate `awesome-codex-agents`
+### Task 1: Migrate `catalogo-agentes`
 
 **Files:**
-- Modify: `/home/diaszano/Documentos/GitHub/awesome-codex-agents/.github/workflows/validate-agents.yml`
+- Modify: `/home/diaszano/Documentos/GitHub/catalogo-agentes/.github/workflows/validate-agents.yml`
 - Test: YAML syntax parse test
 
 **Interfaces:**
@@ -31,7 +31,7 @@
 
 - [x] **Step 1: Replace `.github/workflows/validate-agents.yml`**
 
-Write the updated content to `/home/diaszano/Documentos/GitHub/awesome-codex-agents/.github/workflows/validate-agents.yml`:
+Write the updated content to `/home/diaszano/Documentos/GitHub/catalogo-agentes/.github/workflows/validate-agents.yml`:
 
 ```yaml
 name: Validate Codex Agents
@@ -63,16 +63,16 @@ jobs:
 
 Run:
 ```bash
-python3 -c "import yaml; yaml.safe_load(open('/home/diaszano/Documentos/GitHub/awesome-codex-agents/.github/workflows/validate-agents.yml'))"
+python3 -c "import yaml; yaml.safe_load(open('/home/diaszano/Documentos/GitHub/catalogo-agentes/.github/workflows/validate-agents.yml'))"
 ```
 Expected: Exit code 0.
 
-- [x] **Step 3: Commit in `awesome-codex-agents`**
+- [x] **Step 3: Commit in `catalogo-agentes`**
 
 Run:
 ```bash
-git -C /home/diaszano/Documentos/GitHub/awesome-codex-agents add .github/workflows/validate-agents.yml
-git -C /home/diaszano/Documentos/GitHub/awesome-codex-agents commit -m "ci: adopt centralized agent-validator workflow from Diaszano/workflows@v1"
+git -C /home/diaszano/Documentos/GitHub/catalogo-agentes add .github/workflows/validate-agents.yml
+git -C /home/diaszano/Documentos/GitHub/catalogo-agentes commit -m "ci: adopt centralized agent-validator workflow from Diaszano/workflows@v1"
 ```
 Expected: Clean commit created on branch `main`.
 
@@ -137,19 +137,19 @@ Expected: Clean commit created.
 
 ---
 
-### Task 3: Migrate `beartop`
+### Task 3: Migrate `app-desktop`
 
 **Files:**
-- Create: `/home/diaszano/Documentos/GitHub/beartop/.github/workflows/ci.yml`
+- Create: `/home/diaszano/Documentos/GitHub/app-desktop/.github/workflows/ci.yml`
 - Test: YAML syntax parse test
 
 **Interfaces:**
 - Consumes: `Diaszano/workflows/.github/workflows/tauri-ci.yml@v1`.
 - Produces: End-to-end Tauri desktop CI validating formatting, clippy, unit tests, frontend build, and Tauri compilation.
 
-- [x] **Step 1: Create `.github/workflows/ci.yml` in `beartop`**
+- [x] **Step 1: Create `.github/workflows/ci.yml` in `app-desktop`**
 
-Write the caller workflow to `/home/diaszano/Documentos/GitHub/beartop/.github/workflows/ci.yml`:
+Write the caller workflow to `/home/diaszano/Documentos/GitHub/app-desktop/.github/workflows/ci.yml`:
 
 ```yaml
 name: CI
@@ -189,34 +189,34 @@ jobs:
 
 Run:
 ```bash
-python3 -c "import yaml; yaml.safe_load(open('/home/diaszano/Documentos/GitHub/beartop/.github/workflows/ci.yml'))"
+python3 -c "import yaml; yaml.safe_load(open('/home/diaszano/Documentos/GitHub/app-desktop/.github/workflows/ci.yml'))"
 ```
 Expected: Exit code 0.
 
-- [x] **Step 3: Commit in `beartop`**
+- [x] **Step 3: Commit in `app-desktop`**
 
 Run:
 ```bash
-git -C /home/diaszano/Documentos/GitHub/beartop add .github/workflows/ci.yml
-git -C /home/diaszano/Documentos/GitHub/beartop commit -m "ci: adopt centralized tauri-ci workflow from Diaszano/workflows@v1"
+git -C /home/diaszano/Documentos/GitHub/app-desktop add .github/workflows/ci.yml
+git -C /home/diaszano/Documentos/GitHub/app-desktop commit -m "ci: adopt centralized tauri-ci workflow from Diaszano/workflows@v1"
 ```
 Expected: Clean commit created.
 
 ---
 
-### Task 4: Migrate `sdpro`
+### Task 4: Migrate `app-firmware`
 
 **Files:**
-- Create: `/home/diaszano/Documentos/GitHub/sdpro/.github/workflows/ci.yml`
+- Create: `/home/diaszano/Documentos/GitHub/app-firmware/.github/workflows/ci.yml`
 - Test: YAML syntax parse test
 
 **Interfaces:**
 - Consumes: `Diaszano/workflows/.github/workflows/platformio-ci.yml@v1`.
 - Produces: Embedded firmware CI testing C++ host binaries, Python tests, web assets generation, and PlatformIO compilation.
 
-- [x] **Step 1: Create `.github/workflows/ci.yml` in `sdpro`**
+- [x] **Step 1: Create `.github/workflows/ci.yml` in `app-firmware`**
 
-Write the caller workflow to `/home/diaszano/Documentos/GitHub/sdpro/.github/workflows/ci.yml`:
+Write the caller workflow to `/home/diaszano/Documentos/GitHub/app-firmware/.github/workflows/ci.yml`:
 
 ```yaml
 name: CI
@@ -239,7 +239,7 @@ jobs:
     uses: Diaszano/workflows/.github/workflows/platformio-ci.yml@v1
     with:
       python-version: "3.11"
-      pio-env: "sdpro"
+      pio-env: "app-firmware"
       requirements-file: "requirements-dev.txt"
       run-host-tests: true
       host-tests-command: "make test-host"
@@ -258,16 +258,16 @@ jobs:
 
 Run:
 ```bash
-python3 -c "import yaml; yaml.safe_load(open('/home/diaszano/Documentos/GitHub/sdpro/.github/workflows/ci.yml'))"
+python3 -c "import yaml; yaml.safe_load(open('/home/diaszano/Documentos/GitHub/app-firmware/.github/workflows/ci.yml'))"
 ```
 Expected: Exit code 0.
 
-- [x] **Step 3: Commit in `sdpro`**
+- [x] **Step 3: Commit in `app-firmware`**
 
 Run:
 ```bash
-git -C /home/diaszano/Documentos/GitHub/sdpro add .github/workflows/ci.yml
-git -C /home/diaszano/Documentos/GitHub/sdpro commit -m "ci: adopt centralized platformio-ci workflow from Diaszano/workflows@v1"
+git -C /home/diaszano/Documentos/GitHub/app-firmware add .github/workflows/ci.yml
+git -C /home/diaszano/Documentos/GitHub/app-firmware commit -m "ci: adopt centralized platformio-ci workflow from Diaszano/workflows@v1"
 ```
 Expected: Clean commit created.
 
@@ -286,10 +286,10 @@ python3 -c "
 import yaml, sys
 
 repos = [
-    '/home/diaszano/Documentos/GitHub/awesome-codex-agents/.github/workflows/validate-agents.yml',
+    '/home/diaszano/Documentos/GitHub/catalogo-agentes/.github/workflows/validate-agents.yml',
     '/home/diaszano/Documentos/GitHub/NerdFonts/.github/workflows/ci.yml',
-    '/home/diaszano/Documentos/GitHub/beartop/.github/workflows/ci.yml',
-    '/home/diaszano/Documentos/GitHub/sdpro/.github/workflows/ci.yml'
+    '/home/diaszano/Documentos/GitHub/app-desktop/.github/workflows/ci.yml',
+    '/home/diaszano/Documentos/GitHub/app-firmware/.github/workflows/ci.yml'
 ]
 
 errors = 0
@@ -313,7 +313,7 @@ Expected: Output showing `OK` for all 4 workflows.
 
 Run:
 ```bash
-for r in awesome-codex-agents NerdFonts beartop sdpro; do
+for r in catalogo-agentes NerdFonts app-desktop app-firmware; do
   echo \"=== $r ===\"
   git -C \"/home/diaszano/Documentos/GitHub/$r\" log -n 1 --oneline
 done

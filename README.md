@@ -96,7 +96,7 @@ Limites:
 - A imagem é a do `myoung34/github-runner` (Ubuntu 24.04), não a imagem de runner do GitHub: `ImageOS` vem vazio e as ferramentas pré-instaladas diferem. Os workflows deste repositório instalam o que precisam pelo `mise`.
 - No máximo 16 réplicas por `run.sh` (os slots do Android SDK).
 - Réplicas e limites de recursos foram testados só em Mac arm64.
-- Testado em Mac arm64 com `callia-backend` (`mise run ci`, testcontainers) e `callia-admin` (Playwright com mocks). O volume compartilhado do workspace foi testado em Mac arm64 (`runner/test-workspace.sh`). Em Linux x64 o volume compartilhado e o `/dev/kvm` passaram no `Runner Probe` do `callia`; o diretório por job foi testado em Mac arm64.
+- Testado em Mac arm64 com um backend (`mise run ci`, testcontainers) e um frontend (Playwright com mocks). O volume compartilhado do workspace foi testado em Mac arm64 (`runner/test-workspace.sh`). Em Linux x64 o volume compartilhado e o `/dev/kvm` passaram num workflow de sonda; o diretório por job foi testado em Mac arm64.
 - O runner só pega jobs com a máquina ligada e o Docker rodando.
 
 ## Padrão dos repositórios

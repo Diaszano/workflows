@@ -28,7 +28,7 @@
 
 **Interfaces:**
 - Consumes: `workflow_call` inputs (`node-version`, `rust-toolchain`, `src-tauri-path`, `system-dependencies`, `run-rustfmt`, `run-clippy`, `run-tests`, `run-frontend-build`, `run-tauri-build`).
-- Produces: GitHub Actions check runs for Tauri Desktop applications (`beartop`).
+- Produces: GitHub Actions check runs for Tauri Desktop applications (`app-desktop`).
 
 - [x] **Step 1: Write `.github/workflows/tauri-ci.yml`**
 
@@ -56,7 +56,7 @@ git commit -m "feat(ci): add reusable tauri-ci workflow"
 
 **Interfaces:**
 - Consumes: `workflow_call` inputs (`python-version`, `pio-env`, `requirements-file`, `run-host-tests`, `run-python-tests`, `run-web-tests`, `generate-web-assets`, `run-pio-build`, `check-firmware-size`).
-- Produces: GitHub Actions check runs for PlatformIO firmware applications (`sdpro`).
+- Produces: GitHub Actions check runs for PlatformIO firmware applications (`app-firmware`).
 
 - [x] **Step 1: Write `.github/workflows/platformio-ci.yml`**
 
@@ -112,7 +112,7 @@ git commit -m "feat(ci): add reusable pre-commit-ci workflow"
 
 **Interfaces:**
 - Consumes: `workflow_call` inputs (`python-version`, `categories-dir`, `min-agent-count`, `validate-frontmatter`, `validate-readme-links`, `test-installer-script`, `installer-script-path`).
-- Produces: GitHub Actions check runs for agent repositories (`awesome-codex-agents`).
+- Produces: GitHub Actions check runs for agent repositories (`catalogo-agentes`).
 
 - [x] **Step 1: Write `.github/workflows/agent-validator.yml`**
 
@@ -149,7 +149,7 @@ Add sections 3.13 (`tauri-ci.yml`), 3.14 (`platformio-ci.yml`), 3.15 (`pre-commi
 
 - [x] **Step 2: Update `MIGRATION.md`**
 
-Add migration recipes and caller workflow examples for `beartop`, `sdpro`, `NerdFonts`, and `awesome-codex-agents`.
+Add migration recipes and caller workflow examples for `app-desktop`, `app-firmware`, `NerdFonts`, and `catalogo-agentes`.
 
 - [x] **Step 3: Update `README.md`**
 

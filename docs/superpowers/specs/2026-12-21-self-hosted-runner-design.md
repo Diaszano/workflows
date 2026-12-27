@@ -46,8 +46,8 @@ Os minutos do GitHub Actions acabaram. Os repos públicos não gastam minutos; o
 
 Em Mac arm64, com o runner registrado em repositórios privados:
 
-- `callia-backend`: `mise run ci` passa (79 testes, 0 pulados), com testcontainers subindo `postgres:17-alpine` no `dind`.
-- `callia-admin`: `playwright install --with-deps` e a suíte mockada passam (12 testes).
+- Backend: `mise run ci` passa (79 testes, 0 pulados), com testcontainers subindo `postgres:17-alpine` no `dind`.
+- Frontend: `playwright install --with-deps` e a suíte mockada passam (12 testes).
 - Dois jobs seguidos: o segundo não vê os arquivos do primeiro.
 - `SIGTERM` no `run.sh` remove container, `dind` e registro e mantém o volume de imagens.
 
