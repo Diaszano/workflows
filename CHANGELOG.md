@@ -1,3 +1,9 @@
+## [2.14.1](https://github.com/Diaszano/workflows/compare/v2.14.0...v2.14.1) (2026-12-27)
+
+### Bug Fixes
+
+* **security:** install mise tools before CodeQL init ([#26](https://github.com/Diaszano/workflows/issues/26)) ([b217f58](https://github.com/Diaszano/workflows/commit/b217f58b84e3c6f577e7b9d9ca2ebe0a6431ad8c))
+
 ## [2.14.0](https://github.com/Diaszano/workflows/compare/v2.13.0...v2.14.0) (2026-12-27)
 
 ### Features
