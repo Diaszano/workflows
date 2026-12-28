@@ -255,11 +255,20 @@ func (d *Docker) Start(ctx context.Context, repo string, slot int, jit func() (i
 	if err != nil {
 		return err
 	}
+	// The runner is registered: from here on, stopping halfway could kill a job that has just started
+	ctx = context.WithoutCancel(ctx)
 	run := append(slices.Clone(env), "RUNNER_JIT="+config, "DISPATCHER_RUNNER_ID="+strconv.FormatInt(id, 10))
 	if _, err := d.compose(ctx, project, run, "up", "-d", "--no-deps", "--no-build", "runner"); err != nil {
 		return errors.New(strings.ReplaceAll(err.Error(), config, "***"))
 	}
 	return nil
+}
+
+// Wait returns when the container stops, or ctx ends.
+func (d *Docker) Wait(ctx context.Context, containerID string) {
+	if _, err := d.run(ctx, childEnv(), "wait", containerID); err != nil {
+		d.sleep(ctx, 5*time.Second) // the caller tries again: do not spin while Docker is down
+	}
 }
 
 // Finish saves the runner's log and removes the pair, keeping its volumes. An error means the slot is still taken.

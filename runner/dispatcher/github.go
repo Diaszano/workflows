@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -63,8 +64,9 @@ type cachedPage struct {
 	body       []byte
 }
 
-// GitHub is not safe for concurrent use: GitHub asks clients to send requests serially.
+// GitHub sends requests serially, as GitHub asks. Only QueuedJobs uses the cache: call it from one goroutine.
 type GitHub struct {
+	mu                 sync.Mutex
 	base, owner, token string
 	http               *http.Client
 	cache              map[string]cachedPage // by path; a 304 does not count against the rate limit
@@ -305,6 +307,8 @@ func (g *GitHub) do(ctx context.Context, method, path, etag string, body any) (r
 	if etag != "" {
 		req.Header.Set("If-None-Match", etag)
 	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	res, err := g.http.Do(req)
 	if err != nil {
 		// After the machine sleeps, the pooled connection may be dead: do not reuse it
