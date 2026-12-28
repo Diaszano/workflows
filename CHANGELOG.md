@@ -1,3 +1,9 @@
+## [2.16.0](https://github.com/Diaszano/workflows/compare/v2.15.0...v2.16.0) (2026-12-28)
+
+### Features
+
+* **runner:** dispatch queued jobs from one process ([#29](https://github.com/Diaszano/workflows/issues/29)) ([106837d](https://github.com/Diaszano/workflows/commit/106837dbfe3d851460821459cf32fdbbaada7ff9))
+
 ## [2.15.0](https://github.com/Diaszano/workflows/compare/v2.14.1...v2.15.0) (2026-12-28)
 
 ### Features
