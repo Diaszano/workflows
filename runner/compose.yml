@@ -1,12 +1,19 @@
-# Runner efêmero em Docker + dind para o Docker dos jobs. Não suba com `docker compose up`:
-# use `runner/run.sh <repo>`, que cria um container novo a cada job. Passo a passo no README ("Runner próprio").
+# Um job: runner + dind próprios. Quem sobe é o despachante (runner/dispatcher), um projeto por vaga: não use
+# `docker compose up`. Passo a passo no README ("Runner próprio").
 services:
-  # Daemon Docker dos jobs. O volume guarda só imagens e cache; o run.sh poda os containers a cada job.
+  # Daemon Docker do job. O volume guarda só imagens e cache: o despachante apaga o resto a cada job.
   dind:
     image: docker:29.10.2-dind
+    # Só a rede deste projeto alcança a porta. Sem o --tls=false explícito, o dockerd espera 15s de propósito.
+    command: [--tls=false]
     privileged: true
-    # Os containers dos jobs (testcontainers, `docker run`) rodam dentro do dind: estes limites são o total deles,
-    # somado entre as réplicas. 0 = sem limite.
+    # Lido de volta pelo despachante: é o único estado que ele tem
+    labels: &labels
+      dispatcher.repo: ${DISPATCHER_REPO:-}
+      dispatcher.slot: ${DISPATCHER_SLOT:-}
+      dispatcher.created: ${DISPATCHER_CREATED:-}
+    # Os containers do job (testcontainers, `docker run`) rodam dentro do dind: estes limites são o total deles.
+    # 0 = sem limite.
     cpus: ${DIND_CPUS:-0}
     mem_limit: ${DIND_MEMORY:-0}
     environment:
@@ -23,7 +30,15 @@ services:
     build:
       context: .
       target: runner
-    # Por réplica. 0 = sem limite.
+    labels:
+      <<: *labels
+      dispatcher.runner-id: ${DISPATCHER_RUNNER_ID:-}
+    init: true
+    # Direto no runner, sem o entrypoint da imagem, que só sabe registrar com token
+    user: runner
+    working_dir: /actions-runner
+    entrypoint: [/actions-runner/run.sh]
+    # Os passos do job. 0 = sem limite.
     cpus: ${RUNNER_CPUS:-0}
     mem_limit: ${RUNNER_MEMORY:-0}
     pids_limit: ${RUNNER_PIDS:--1}
@@ -33,20 +48,8 @@ services:
     network_mode: service:dind
     depends_on: [dind]
     environment:
-      REPO_URL: https://github.com/${OWNER:-Diaszano}/${REPO:?use runner/run.sh <repo>}
-      # Token de registro de 1h gerado pelo run.sh; o container nunca recebe o token do gh
-      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
-      RUNNER_SCOPE: repo
-      # Mesmo layout do GitHub-hosted: algumas actions (gitleaks-action) assumem o workspace dentro de $HOME
-      # run.sh sets one directory per job inside the shared volume
-      RUNNER_WORKDIR: ${RUNNER_WORKDIR:-/home/runner/work}
-      EPHEMERAL: 'true'
-      RUN_AS_ROOT: 'false'
-      LABELS: ${LABELS:-docker}
-      RUNNER_NAME_PREFIX: ${RUNNER_NAME_PREFIX:-docker}
-      # A versão do runner vem da tag da imagem
-      DISABLE_AUTO_UPDATE: '1'
-      UNSET_CONFIG_VARS: 'true'
+      # Credencial de um runner e de um job só. O container nunca recebe o token do GitHub.
+      ACTIONS_RUNNER_INPUT_JITCONFIG: ${RUNNER_JIT:-}
       DOCKER_HOST: tcp://127.0.0.1:2375
       # Um lugar só para o SDK: cada workflow escolhe um diretório diferente quando a variável não existe
       ANDROID_HOME: /home/runner/android-sdk
@@ -55,8 +58,8 @@ services:
       DOCKER_DEFAULT_PLATFORM: ${RUNNER_PLATFORM:-linux/amd64}
     volumes:
       - work:/home/runner/work
-      # Ferramentas e caches sobrevivem ao container de cada job. Um jogo de volumes por réplica (cache_slot em
-      # prepare-work.sh): jobs paralelos não gravam no mesmo cache. Diretório novo aqui também entra no Dockerfile.
+      # Ferramentas e caches sobrevivem ao container de cada job. Cada vaga tem os seus volumes: jobs simultâneos
+      # não gravam no mesmo cache. Diretório novo aqui também entra no Dockerfile.
       # shortcut: nada é podado; apague os volumes quando o disco apertar (README, "Runner próprio").
       - sdk:/home/runner/android-sdk
       - android:/home/runner/.android

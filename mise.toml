@@ -1,12 +1,13 @@
 [tools]
 actionlint = "1.7.12"
+go = "1.27.5" # runner/dispatcher
 shellcheck = "0.12.0" # actionlint runs it on the workflow scripts
 
 [tasks.lint]
-run = ["actionlint .github/workflows/*.yml templates/ci.yml templates/release.yml templates/mise-tools.yml templates/auto-merge.yml templates/pages.yml templates/security.yml", "shellcheck actions/*/*.sh scripts/*.sh runner/*.sh"]
+run = ["actionlint .github/workflows/*.yml templates/ci.yml templates/release.yml templates/mise-tools.yml templates/auto-merge.yml templates/pages.yml templates/security.yml", "shellcheck actions/*/*.sh scripts/*.sh runner/*.sh", "go -C runner/dispatcher vet ./..."]
 
 [tasks.test]
-run = ["actions/pr-checks/test.sh", "actions/image-promote/test.sh"]
+run = ["actions/pr-checks/test.sh", "actions/image-promote/test.sh", "go -C runner/dispatcher test -race ./..."]
 
 # .github/workflows/self-ci.yml runs this same task.
 [tasks.ci]
