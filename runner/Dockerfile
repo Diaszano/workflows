@@ -3,8 +3,22 @@
 
 FROM myoung34/github-runner:2.339.1-ubuntu-noble AS runner
 
-# The android-sdk volume mounts here; an empty named volume takes this directory's owner on first use
-RUN mkdir -p /home/runner/.android && chown runner:runner /home/runner/.android
+# Cache volumes mount here (compose.yml); an empty named volume takes its directory's owner on first use.
+# Parents are listed too, so tools can create siblings of the mounted directories.
+RUN install -d -o runner -g runner \
+  /home/runner/.local \
+  /home/runner/.local/share \
+  /home/runner/.android \
+  /home/runner/android-sdk \
+  /home/runner/.local/share/mise \
+  /home/runner/.cache \
+  /home/runner/.gradle \
+  /home/runner/.gradle/caches \
+  /home/runner/.gradle/wrapper \
+  /home/runner/go \
+  /home/runner/go/pkg \
+  /home/runner/go/pkg/mod \
+  /opt/hostedtoolcache
 
 FROM runner AS android
 
