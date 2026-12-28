@@ -1,3 +1,9 @@
+## [2.15.0](https://github.com/Diaszano/workflows/compare/v2.14.1...v2.15.0) (2026-12-28)
+
+### Features
+
+* **runner:** run as x64 and keep caches between jobs ([#28](https://github.com/Diaszano/workflows/issues/28)) ([17126d7](https://github.com/Diaszano/workflows/commit/17126d75e1b18d22f5657e53ec09210e448e80ee))
+
 ## [2.14.1](https://github.com/Diaszano/workflows/compare/v2.14.0...v2.14.1) (2026-12-27)
 
 ### Bug Fixes
