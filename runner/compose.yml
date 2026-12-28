@@ -4,6 +4,8 @@ services:
   # Daemon Docker do job. O volume guarda só imagens e cache: o despachante apaga o resto a cada job.
   dind:
     image: docker:29.10.2-dind
+    # Só a rede deste projeto alcança a porta. Sem o --tls=false explícito, o dockerd espera 15s de propósito.
+    command: [--tls=false]
     privileged: true
     # Lido de volta pelo despachante: é o único estado que ele tem
     labels: &labels
