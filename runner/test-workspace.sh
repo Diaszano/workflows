@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 P="gh-test-workspace-$$"
-export REPO=test-workspace
+export REPO=test-workspace CACHE_VOLUME="$P"
 compose() { docker compose -p "$P" -f compose.yml "$@"; }
 trap 'compose down -v --remove-orphans >/dev/null 2>&1' EXIT
 

@@ -19,15 +19,18 @@ drop_work() {
   docker compose -p "$p" "$@" exec -T dind rm -rf "$dir"
 }
 
-# Uso: android_sdk_volume <project>. Picks the first free slot and exports ANDROID_SDK_VOLUME=<project>-android-sdk-<n>.
-# The lock stays held while this shell lives, so each running run.sh has its own SDK (parallel Android jobs must
-# not install into one SDK) and a restarted run.sh gets a cached slot back. Needs flock (Linux, where KVM is).
-android_sdk_volume() {
-  local i
+# Uso: cache_slot <project>. Picks the first free slot and exports CACHE_VOLUME=<project>-cache-<arch>-<n>.
+# The lock stays held while this shell lives, so each running replica has its own caches (parallel jobs must not
+# install into one SDK or Gradle cache) and a restarted one gets a cached slot back.
+# perl instead of flock(1): macOS has no flock(1). The lock belongs to the fd, so it outlives the perl process.
+cache_slot() {
+  local i arch="${RUNNER_PLATFORM:-linux/amd64}"
   for i in $(seq 1 16); do
-    exec {ANDROID_SDK_LOCK}>"${TMPDIR:-/tmp}/$1-android-sdk-$i.lock"
-    if flock -n "$ANDROID_SDK_LOCK"; then export ANDROID_SDK_VOLUME="$1-android-sdk-$i"; return 0; fi
-    exec {ANDROID_SDK_LOCK}>&-
+    exec {CACHE_LOCK}>"${TMPDIR:-/tmp}/$1-cache-$i.lock"
+    if perl -MFcntl=:flock -e 'open(my $f, ">&=", $ARGV[0]) or die; exit !flock($f, LOCK_EX | LOCK_NB)' "$CACHE_LOCK"; then
+      export CACHE_VOLUME="$1-cache-${arch##*/}-$i"; return 0
+    fi
+    exec {CACHE_LOCK}>&-
   done
   return 1
 }

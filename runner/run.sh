@@ -12,7 +12,7 @@ log() { printf '%s [%s] %s\n' "$(date +%T)" "$1" "$2" >&2; }
 
 REPO="${1:?uso: $0 <repo> [réplicas]}"
 REPLICAS="${2:-${REPLICAS:-1}}"
-# 16: os slots do Android SDK (android_sdk_volume)
+# 16: os slots de cache (cache_slot)
 [[ "$REPLICAS" =~ ^[1-9][0-9]*$ ]] && [ "$REPLICAS" -le 16 ] || die "réplicas: de 1 a 16 (recebi '$REPLICAS')"
 command -v docker >/dev/null || die "docker não encontrado"
 gh auth status >/dev/null 2>&1 || die "gh sem acesso ao GitHub: preencha GH_TOKEN em runner/.env ou rode gh auth login"
@@ -21,9 +21,9 @@ P="gh-$REPO"
 # Único por run.sh: o cleanup só remove os registros deste processo, não os de outro run.sh do mesmo repositório
 RUNNER_NAME_PREFIX="docker-$REPO-$(hostname -s)-$$"
 export REPO OWNER RUNNER_NAME_PREFIX
-FILES=(-f compose.yml) KVM=
+FILES=(-f compose.yml)
 # Emulador Android: só em host com KVM (Linux x64). O label kvm deixa um job pedir esse host: runs-on: [self-hosted, kvm]
-if [ -c /dev/kvm ]; then KVM=1 FILES+=(-f compose.kvm.yml); LABELS="${LABELS:-docker},kvm"; fi
+if [ -c /dev/kvm ]; then FILES+=(-f compose.kvm.yml); LABELS="${LABELS:-docker},kvm"; fi
 export LABELS="${LABELS:-docker}"
 # shellcheck source=SCRIPTDIR/prepare-work.sh
 . ./prepare-work.sh
@@ -46,10 +46,8 @@ cleanup() {
 # Uma réplica: registra um runner, roda um job, limpa e repete.
 worker() {
   local n="$1" token start
-  if [ -n "$KVM" ]; then
-    android_sdk_volume "$P" || { log "$n" "sem slot livre de Android SDK"; return 1; }
-    log "$n" "Android SDK no volume $ANDROID_SDK_VOLUME"
-  fi
+  cache_slot "$P" || { log "$n" "sem slot de cache livre"; return 1; }
+  log "$n" "caches nos volumes $CACHE_VOLUME-*"
   while true; do
     token=$(gh api -X POST "repos/$OWNER/$REPO/actions/runners/registration-token" --jq .token) \
       || { log "$n" "falha ao gerar o token de registro; nova tentativa em 15s"; sleep 15; continue; }
@@ -76,8 +74,8 @@ compose up -d dind || exit 1
 # Sem isso o primeiro job pode começar antes do daemon e falhar no primeiro `docker`
 for _ in $(seq 60); do compose exec -T dind docker info >/dev/null 2>&1 && break; sleep 1; done
 compose exec -T dind docker info >/dev/null 2>&1 || die "o dind não respondeu em 60s"
-# Com KVM, um slot real: sem ele o compose criaria um volume android-sdk avulso
-RUNNER_UID="$(ANDROID_SDK_VOLUME="$P-android-sdk-1" compose run --rm --no-deps -T --entrypoint id runner -u runner)" || die "não consegui ler o uid do runner"
+# Com um nome de slot real: sem ele o compose criaria volumes de cache avulsos
+RUNNER_UID="$(CACHE_VOLUME="$P-cache-$(basename "${RUNNER_PLATFORM:-linux/amd64}")-1" compose run --rm --no-deps -T --entrypoint id runner -u runner)" || die "não consegui ler o uid do runner"
 export RUNNER_UID
 
 log main "$REPLICAS réplica(s) de $OWNER/$REPO, labels $LABELS"

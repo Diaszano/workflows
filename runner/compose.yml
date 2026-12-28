@@ -18,6 +18,8 @@ services:
 
   runner:
     image: gh-runner:local
+    # x64 como o ubuntu-latest, mesmo em host arm64 (emulado). O dind continua nativo.
+    platform: ${RUNNER_PLATFORM:-linux/amd64}
     build:
       context: .
       target: runner
@@ -46,9 +48,41 @@ services:
       DISABLE_AUTO_UPDATE: '1'
       UNSET_CONFIG_VARS: 'true'
       DOCKER_HOST: tcp://127.0.0.1:2375
+      # Um lugar só para o SDK: cada workflow escolhe um diretório diferente quando a variável não existe
+      ANDROID_HOME: /home/runner/android-sdk
+      ANDROID_SDK_ROOT: /home/runner/android-sdk
+      # Os `docker build`/`run` dos jobs geram e puxam a mesma arquitetura do runner
+      DOCKER_DEFAULT_PLATFORM: ${RUNNER_PLATFORM:-linux/amd64}
     volumes:
       - work:/home/runner/work
+      # Ferramentas e caches sobrevivem ao container de cada job. Um jogo de volumes por réplica (cache_slot em
+      # prepare-work.sh): jobs paralelos não gravam no mesmo cache. Diretório novo aqui também entra no Dockerfile.
+      # shortcut: nada é podado; apague os volumes quando o disco apertar (README, "Runner próprio").
+      - sdk:/home/runner/android-sdk
+      - android:/home/runner/.android
+      - mise:/home/runner/.local/share/mise
+      - cache:/home/runner/.cache
+      - gradle:/home/runner/.gradle/caches
+      - wrapper:/home/runner/.gradle/wrapper
+      - gomod:/home/runner/go/pkg/mod
+      - toolcache:/opt/hostedtoolcache
 
 volumes:
   dind-data:
   work:
+  sdk:
+    name: ${CACHE_VOLUME:-cache}-sdk
+  android:
+    name: ${CACHE_VOLUME:-cache}-android
+  mise:
+    name: ${CACHE_VOLUME:-cache}-mise
+  cache:
+    name: ${CACHE_VOLUME:-cache}-cache
+  gradle:
+    name: ${CACHE_VOLUME:-cache}-gradle
+  wrapper:
+    name: ${CACHE_VOLUME:-cache}-wrapper
+  gomod:
+    name: ${CACHE_VOLUME:-cache}-gomod
+  toolcache:
+    name: ${CACHE_VOLUME:-cache}-toolcache
