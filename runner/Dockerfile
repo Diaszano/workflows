@@ -1,4 +1,4 @@
-# Runner images, built locally by run.sh. Target `runner`: every host. Target `android`: hosts with /dev/kvm
+# Runner images, built locally by the dispatcher. Target `runner`: every host. Target `android`: hosts with /dev/kvm
 # (compose.kvm.yml), the same image plus the Android emulator's system libraries.
 
 FROM myoung34/github-runner:2.339.1-ubuntu-noble AS runner
