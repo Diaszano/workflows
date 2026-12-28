@@ -10,7 +10,8 @@ ExecStart=/CAMINHO/workflows/runner/run.sh
 KillMode=process
 TimeoutStopSec=180
 Restart=on-failure
-RestartSec=10
+# Folgado de propósito: com o token recusado, cada tentativa é um erro de login no GitHub
+RestartSec=60
 
 [Install]
 WantedBy=default.target

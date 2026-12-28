@@ -73,9 +73,13 @@ type GitHub struct {
 }
 
 func NewGitHub(base, owner, token string) *GitHub {
+	// HTTP/1 closes a connection whose request timed out. HTTP/2 keeps it, and after the machine sleeps every
+	// request would time out on the same dead connection. Requests are serial, so HTTP/2 has nothing to offer.
+	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, Protocols: new(http.Protocols)}
+	transport.Protocols.SetHTTP1(true)
 	return &GitHub{
 		base: strings.TrimSuffix(base, "/"), owner: owner, token: token,
-		http:  &http.Client{Timeout: 30 * time.Second},
+		http:  &http.Client{Timeout: 30 * time.Second, Transport: transport},
 		cache: map[string]cachedPage{},
 	}
 }
@@ -192,7 +196,7 @@ func (g *GitHub) RunnerState(ctx context.Context, repo string, id int64) (Runner
 		return RunnerIdle, err
 	}
 	if resp.status == http.StatusNotFound {
-		return RunnerGone, nil
+		return RunnerGone, g.canSeeRunners(ctx, repo)
 	}
 	var r struct{ Busy bool }
 	if err := resp.decode(repo, permAdmin, &r); err != nil {
@@ -202,6 +206,14 @@ func (g *GitHub) RunnerState(ctx context.Context, repo string, id int64) (Runner
 		return RunnerBusy, nil
 	}
 	return RunnerIdle, nil
+}
+
+// canSeeRunners tells a runner that is gone from a repository the token lost: GitHub answers 404 to both, and
+// taking the second for the first would kill a running job.
+func (g *GitHub) canSeeRunners(ctx context.Context, repo string) error {
+	var list struct{}
+	_, err := g.get(ctx, g.repoPath(repo, "/actions/runners?per_page=1"), repo, permAdmin, &list)
+	return err
 }
 
 // JIT registers a runner that takes one job. The config is a credential: it works for that runner only.
@@ -233,8 +245,11 @@ func (g *GitHub) DeleteRunner(ctx context.Context, repo string, id int64) (bool,
 		return false, err
 	}
 	switch resp.status {
-	case http.StatusNoContent, http.StatusNotFound:
+	case http.StatusNoContent:
 		return true, nil
+	case http.StatusNotFound:
+		err := g.canSeeRunners(ctx, repo)
+		return err == nil, err
 	case http.StatusUnprocessableEntity:
 		return false, nil
 	}
@@ -311,8 +326,6 @@ func (g *GitHub) do(ctx context.Context, method, path, etag string, body any) (r
 	defer g.mu.Unlock()
 	res, err := g.http.Do(req)
 	if err != nil {
-		// After the machine sleeps, the pooled connection may be dead: do not reuse it
-		g.http.CloseIdleConnections()
 		return response{}, err
 	}
 	defer res.Body.Close()

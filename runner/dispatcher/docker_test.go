@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -27,13 +28,18 @@ type fakeDocker struct {
 type rule struct {
 	match, out string
 	err        error
+	hang       bool // until the caller gives up
 }
 
-func (f *fakeDocker) exec(_ context.Context, env []string, args ...string) (string, error) {
+func (f *fakeDocker) exec(ctx context.Context, env []string, args ...string) (string, error) {
 	c := call{env, strings.Join(args, " ")}
 	f.calls = append(f.calls, c)
 	for _, r := range f.rules {
 		if strings.Contains(c.args, r.match) {
+			if r.hang {
+				<-ctx.Done()
+				return "", ctx.Err()
+			}
 			return r.out, r.err
 		}
 	}
@@ -238,6 +244,69 @@ func TestFinishReportsFailedRemoval(t *testing.T) {
 	d, _ := newTestDocker(t, rule{match: "down", err: errors.New("busy")})
 	if _, err := d.Finish(context.Background(), Pair{Repo: "r", Slot: 1, Project: "gh-r-1", ContainerID: "c"}); err == nil {
 		t.Error("the slot is still taken: want an error")
+	}
+}
+
+func TestHungDindFreesTheSlot(t *testing.T) {
+	for _, hung := range []string{"exec -T dind", "logs c"} {
+		synctest.Test(t, func(t *testing.T) {
+			d, f := newTestDocker(t, rule{match: hung, hang: true})
+			if _, err := d.Finish(context.Background(), Pair{Repo: "r", Slot: 1, Project: "gh-r-1", ContainerID: "c"}); err != nil || f.find("down") < 0 {
+				t.Errorf("%s: err = %v, down at %d", hung, err, f.find("down"))
+			}
+		})
+	}
+}
+
+func TestHungDockerIsAnError(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		for _, hung := range []string{"up -d dind", "docker info", "rm -f", "up -d --no-deps"} {
+			d, _ := newTestDocker(t, rule{match: hung, hang: true})
+			if err := d.Start(context.Background(), "r", 1, jitOK); err == nil {
+				t.Errorf("Start with a hung %q: no error", hung)
+			}
+		}
+		d, _ := newTestDocker(t, rule{match: "ps -aq", hang: true})
+		if _, err := d.Pairs(context.Background()); err == nil {
+			t.Error("Pairs: no error")
+		}
+		d, _ = newTestDocker(t, rule{match: "down", hang: true})
+		if _, err := d.Finish(context.Background(), Pair{Repo: "r", Slot: 1, Project: "gh-r-1"}); err == nil {
+			t.Error("Finish: no error")
+		}
+	})
+}
+
+// The runner may be up, with a job, even when the command that started it fails.
+func TestFailureAfterRegisteringKeepsThePair(t *testing.T) {
+	d, f := newTestDocker(t, rule{match: "up -d --no-deps", err: errors.New("lost connection")})
+	if err := d.Start(context.Background(), "r", 1, jitOK); err == nil || f.find("down") >= 0 {
+		t.Errorf("err = %v, down at %d", err, f.find("down"))
+	}
+}
+
+func TestRetriedFinishKeepsOneLog(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d, _ := newTestDocker(t, rule{match: "down", err: errors.New("busy")})
+		for range 3 {
+			d.Finish(context.Background(), Pair{Repo: "r", Slot: 1, RunnerID: 42, Project: "gh-r-1", ContainerID: "c"})
+			time.Sleep(30 * time.Second)
+		}
+		if files, _ := filepath.Glob(filepath.Join(d.dir, "logs", "*.log")); len(files) != 1 {
+			t.Errorf("logs = %v, want 1", files)
+		}
+	})
+}
+
+func TestTimeoutKillsDockerChildren(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "docker"), []byte("#!/bin/sh\nsleep 20 &\nwait\n"), 0o700)
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if _, err := dockerCLI(dir)(ctx, os.Environ(), "compose"); err == nil || time.Since(start) > 3*time.Second {
+		t.Errorf("err = %v after %v: a plugin outlived docker", err, time.Since(start))
 	}
 }
 

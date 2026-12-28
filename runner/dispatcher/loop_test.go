@@ -421,6 +421,41 @@ func TestGoneButAliveRunner(t *testing.T) {
 	}
 }
 
+func TestForgottenBusyRunnerIsRemoved(t *testing.T) {
+	r := newRig(t, "a")
+	r.host.add("a", 1, 1, true)
+	r.gh.state[1] = RunnerBusy
+	for range 12 {
+		r.after(5 * time.Second).step()
+	}
+	if n := r.gh.count("state"); n > 2 {
+		t.Errorf("asked about a busy runner %d times in a minute", n)
+	}
+	r.gh.state[1] = RunnerGone // the machine slept and GitHub gave the job up
+	r.after(time.Minute).step()
+	r.after(time.Minute).step()
+	if len(r.host.finished) != 0 {
+		t.Fatal("removed too early")
+	}
+	r.after(time.Minute).step()
+	r.after(time.Minute).step()
+	if len(r.host.finished) != 1 {
+		t.Error("the dead runner holds its slot forever")
+	}
+}
+
+func TestStuckJobDoesNotStarveOthers(t *testing.T) {
+	r := newRig(t, "a", "b")
+	r.cfg.MaxJobs = 1
+	r.gh.jobs["a"], r.gh.jobs["b"] = []Job{job("a", 1)}, []Job{job("b", 2)}
+	r.step()
+	r.after(idleLimit + time.Second).step() // GitHub never handed a's job over
+	r.step()
+	if !slices.Equal(r.host.started, []Start{{"a", 1}, {"b", 1}}) {
+		t.Errorf("started = %v, want a then b", r.host.started)
+	}
+}
+
 func TestFastExitBacksOff(t *testing.T) {
 	r := newRig(t, "a")
 	r.gh.jobs["a"] = []Job{job("a", 1)}

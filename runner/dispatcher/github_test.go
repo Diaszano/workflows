@@ -5,10 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -207,10 +210,98 @@ func TestRunnerState(t *testing.T) {
 	f := newFakeAPI(t)
 	f.json("GET /repos/o/r/actions/runners/1", `{"busy":false}`)
 	f.json("GET /repos/o/r/actions/runners/2", `{"busy":true}`)
+	f.json(runnerList, `{"runners":[]}`)
 	for id, want := range map[int64]RunnerState{1: RunnerIdle, 2: RunnerBusy, 3: RunnerGone} {
 		if got, err := f.client().RunnerState(context.Background(), "r", id); got != want || err != nil {
 			t.Errorf("runner %d: %v, %v, want %v", id, got, err, want)
 		}
+	}
+}
+
+const runnerList = "GET /repos/o/r/actions/runners?per_page=1"
+
+// GitHub also answers 404 when the token cannot see the repository: that says nothing about the runner.
+func TestLostAccessIsNotAGoneRunner(t *testing.T) {
+	g := newFakeAPI(t).client() // 404 for everything
+	if state, err := g.RunnerState(context.Background(), "r", 1); !errors.As(err, new(RepoDenied)) {
+		t.Errorf("RunnerState = %v, %v, want RepoDenied", state, err)
+	}
+	if deleted, err := g.DeleteRunner(context.Background(), "r", 1); deleted || !errors.As(err, new(RepoDenied)) {
+		t.Errorf("DeleteRunner = %v, %v, want RepoDenied", deleted, err)
+	}
+}
+
+// deadAfterFirst forwards to addr. Once silent, connections already open stop carrying data, as after a sleep.
+func deadAfterFirst(t *testing.T, addr string) (proxy string, silence func()) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	var mu sync.Mutex
+	var open []*atomic.Bool
+	go func() {
+		for {
+			in, err := l.Accept()
+			if err != nil {
+				return
+			}
+			out, err := net.Dial("tcp", addr)
+			if err != nil {
+				in.Close()
+				continue
+			}
+			t.Cleanup(func() { in.Close(); out.Close() })
+			dead := &atomic.Bool{}
+			mu.Lock()
+			open = append(open, dead)
+			mu.Unlock()
+			for _, c := range [][2]net.Conn{{in, out}, {out, in}} {
+				go func() {
+					buf := make([]byte, 32<<10)
+					for {
+						n, err := c[0].Read(buf)
+						if err != nil {
+							return
+						}
+						if !dead.Load() {
+							c[1].Write(buf[:n])
+						}
+					}
+				}()
+			}
+		}
+	}()
+	return l.Addr().String(), func() {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, dead := range open {
+			dead.Store(true)
+		}
+	}
+}
+
+func TestDeadConnectionIsNotReused(t *testing.T) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"private":true}`) }))
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	proxy, silence := deadAfterFirst(t, srv.Listener.Addr().String())
+	g := NewGitHub("https://"+proxy, "o", secret)
+	tr := g.http.Transport.(*http.Transport)
+	tr.TLSClientConfig = srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	tr.ForceAttemptHTTP2 = true // a custom TLS config alone would turn HTTP/2 off and hide the problem
+	if _, err := g.IsPrivate(context.Background(), "r"); err != nil {
+		t.Fatal(err)
+	}
+	silence()
+	g.http.Timeout = 300 * time.Millisecond
+	if _, err := g.IsPrivate(context.Background(), "r"); err == nil {
+		t.Fatal("the dead connection answered")
+	}
+	g.http.Timeout = 5 * time.Second
+	if _, err := g.IsPrivate(context.Background(), "r"); err != nil {
+		t.Errorf("still on the dead connection: %v", err)
 	}
 }
 
@@ -236,6 +327,7 @@ func TestDeleteBusyRunner(t *testing.T) {
 	f.status("DELETE /repos/o/r/actions/runners/1", 422, nil, `{"message":"Runner x is currently running a job and cannot be deleted."}`)
 	f.status("DELETE /repos/o/r/actions/runners/2", 204, nil, "")
 	f.status("DELETE /repos/o/r/actions/runners/4", 500, nil, "")
+	f.json(runnerList, `{"runners":[]}`)
 	for id, want := range map[int64]bool{1: false, 2: true, 3: true} {
 		if got, err := f.client().DeleteRunner(context.Background(), "r", id); got != want || err != nil {
 			t.Errorf("runner %d: %v, %v, want %v", id, got, err, want)

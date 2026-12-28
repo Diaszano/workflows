@@ -47,7 +47,9 @@ const (
 	dindWait       = 60 // seconds
 	maxImageCache  = 20e9
 	keepLogs       = 50
+	pullTimeout    = 10 * time.Minute // the first start downloads the dind image
 	removalTimeout = 2 * time.Minute
+	stepTimeout    = time.Minute // a hung daemon must not hold the slot, or the loop, forever
 )
 
 func NewDocker(run Exec, dir string) *Docker {
@@ -66,6 +68,7 @@ func dockerCLI(dir string) Exec {
 		cmd.Dir, cmd.Env = dir, env
 		// Own process group: a Ctrl-C in the terminal must not interrupt a docker command halfway
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) } // and its plugins
 		cmd.WaitDelay = 5 * time.Second
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -156,6 +159,8 @@ func (d *Docker) Build(ctx context.Context) error {
 
 // Pairs lists every pair on the host. An error never means "none": that would overcommit the host.
 func (d *Docker) Pairs(ctx context.Context) ([]Pair, error) {
+	ctx, cancel := context.WithTimeout(ctx, stepTimeout)
+	defer cancel()
 	var out string
 	for attempt := 0; ; attempt++ {
 		ids, err := d.run(ctx, childEnv(), "ps", "-aq", "--no-trunc", "--filter", "label=dispatcher.repo")
@@ -223,40 +228,50 @@ docker network prune -f >/dev/null; docker volume prune -af >/dev/null
 find /home/runner/work -mindepth 1 -delete`
 
 // Start brings up a pair. jit is only called once the dind is ready, so a broken Docker registers no runner.
+// A failure before jit leaves nothing behind. After it, the pair stays: its runner may be up, with a job.
 func (d *Docker) Start(ctx context.Context, repo string, slot int, jit func() (int64, string, error)) (err error) {
 	project := ProjectName(repo, slot)
 	env := d.slotEnv(repo, slot)
+	registered := false
 	defer func() {
-		if err != nil {
+		if err != nil && !registered {
 			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removalTimeout)
 			defer cancel()
 			_, downErr := d.compose(ctx, project, env, "down", "--remove-orphans", "-t", "5")
 			err = errors.Join(err, downErr)
 		}
 	}()
-	if _, err := d.compose(ctx, project, env, "up", "-d", "dind"); err != nil {
+	pull, cancel := context.WithTimeout(ctx, pullTimeout)
+	defer cancel()
+	if _, err := d.compose(pull, project, env, "up", "-d", "dind"); err != nil {
 		return err
 	}
+	ready, cancel := context.WithTimeout(ctx, 2*dindWait*time.Second)
+	defer cancel()
 	for i := 0; ; i++ {
-		if _, err := d.compose(ctx, project, env, "exec", "-T", "dind", "docker", "info"); err == nil {
+		if _, err := d.compose(ready, project, env, "exec", "-T", "dind", "docker", "info"); err == nil {
 			break
 		} else if ctx.Err() != nil {
 			return ctx.Err()
-		} else if i == dindWait {
-			return fmt.Errorf("o dind não respondeu em %ds: %w", dindWait, err)
+		} else if i == dindWait || ready.Err() != nil {
+			return fmt.Errorf("o dind não respondeu: %w", err)
 		}
 		d.sleep(ctx, time.Second)
 	}
 	script := "set -e\n" + wipe + "\nchown " + d.owner + " /home/runner/work"
-	if _, err := d.compose(ctx, project, env, "exec", "-T", "dind", "sh", "-c", script); err != nil {
+	clean, cancel := context.WithTimeout(ctx, removalTimeout)
+	defer cancel()
+	if _, err := d.compose(clean, project, env, "exec", "-T", "dind", "sh", "-c", script); err != nil {
 		return err
 	}
 	id, config, err := jit()
 	if err != nil {
 		return err
 	}
-	// The runner is registered: from here on, stopping halfway could kill a job that has just started
-	ctx = context.WithoutCancel(ctx)
+	// From here on, stopping halfway could kill a job that has just started
+	registered = true
+	ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), removalTimeout)
+	defer cancel()
 	run := append(slices.Clone(env), "RUNNER_JIT="+config, "DISPATCHER_RUNNER_ID="+strconv.FormatInt(id, 10))
 	if _, err := d.compose(ctx, project, run, "up", "-d", "--no-deps", "--no-build", "runner"); err != nil {
 		return errors.New(strings.ReplaceAll(err.Error(), config, "***"))
@@ -273,8 +288,10 @@ func (d *Docker) Wait(ctx context.Context, containerID string) {
 
 // Finish saves the runner's log and removes the pair, keeping its volumes. An error means the slot is still taken.
 func (d *Docker) Finish(ctx context.Context, p Pair) (hadJob bool, err error) {
+	read, cancel := context.WithTimeout(ctx, stepTimeout)
+	defer cancel()
 	if p.ContainerID != "" {
-		log, err := d.run(ctx, childEnv(), "logs", p.ContainerID)
+		log, err := d.run(read, childEnv(), "logs", p.ContainerID)
 		if err != nil {
 			slog.Warn("não li o log do runner", "repo", p.Repo, "erro", err)
 		}
@@ -285,8 +302,12 @@ func (d *Docker) Finish(ctx context.Context, p Pair) (hadJob bool, err error) {
 	}
 	env := d.slotEnv(p.Repo, p.Slot)
 	// Best effort: the dind may be dead, and Start wipes again
-	d.compose(ctx, p.Project, env, "exec", "-T", "dind", "sh", "-c", wipe)
-	df, _ := d.compose(ctx, p.Project, env, "exec", "-T", "dind", "docker", "system", "df", "--format", "{{json .}}")
+	clean, cancel := context.WithTimeout(ctx, stepTimeout)
+	defer cancel()
+	d.compose(clean, p.Project, env, "exec", "-T", "dind", "sh", "-c", wipe)
+	df, _ := d.compose(clean, p.Project, env, "exec", "-T", "dind", "docker", "system", "df", "--format", "{{json .}}")
+	ctx, cancel = context.WithTimeout(ctx, removalTimeout)
+	defer cancel()
 	if _, err := d.compose(ctx, p.Project, env, "down", "--remove-orphans", "-t", "5"); err != nil {
 		return hadJob, err
 	}
@@ -304,7 +325,7 @@ func (d *Docker) saveLog(p Pair, log string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	name := fmt.Sprintf("%s-%s-%d.log", p.Repo, time.Now().Format("20060102-150405"), p.RunnerID)
+	name := fmt.Sprintf("%s-%s-%d.log", p.Repo, p.Started.Local().Format("20060102-150405"), p.RunnerID)
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(log), 0o600); err != nil {
 		return err
 	}

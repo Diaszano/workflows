@@ -33,6 +33,7 @@ const (
 	fastExit      = 30 * time.Second
 	finishRetry   = 30 * time.Second
 	goneLimit     = 2 * time.Minute
+	busyCheck     = time.Minute
 	shutdownLimit = 2 * time.Minute
 )
 
@@ -67,7 +68,7 @@ type Loop struct {
 	denied     map[string]bool // no access; not polled until the next discovery
 	warned     map[string]bool
 
-	busy    map[int64]bool      // runners known to have a job
+	busy    map[int64]time.Time // runners known to have a job, and when GitHub was last asked
 	gone    map[int64]time.Time // runners GitHub forgot, since when
 	holdOff map[string]time.Time
 	crashes map[string]backoff // by repo
@@ -81,7 +82,7 @@ func NewLoop(gh githubAPI, host dockerAPI, cfg Config, log *slog.Logger) *Loop {
 		gh: gh, host: host, cfg: cfg, log: log, now: time.Now,
 		results: make(chan func()), working: map[string]Live{}, unsure: map[string]string{}, waiting: map[string]bool{}, taken: map[string]bool{},
 		denied: map[string]bool{}, warned: map[string]bool{},
-		busy: map[int64]bool{}, gone: map[int64]time.Time{}, holdOff: map[string]time.Time{}, crashes: map[string]backoff{},
+		busy: map[int64]time.Time{}, gone: map[int64]time.Time{}, holdOff: map[string]time.Time{}, crashes: map[string]backoff{},
 	}
 }
 
@@ -166,6 +167,11 @@ func (l *Loop) cycle(ctx context.Context) error {
 		if err := l.removeRunner(ctx, v.Pair); err != nil {
 			return l.apiFailed(ctx, err)
 		}
+		// Without a pause, a job GitHub never hands over would take the slot again, ahead of every newer one
+		stuck := slices.ContainsFunc(jobs, func(j Job) bool { return j.Repo == v.Repo && matches(j, l.cfg.Labels) })
+		if _, removed := l.working[v.Project]; removed && stuck {
+			l.crashed(v.Repo, "o GitHub não entregou o job ao runner", errors.New("job parado na fila"))
+		}
 	}
 	blocked := map[string]bool{}
 	for repo, b := range l.crashes {
@@ -207,7 +213,8 @@ func (l *Loop) reconcile(ctx context.Context, pairs []Pair) ([]Live, error) {
 		}
 		l.watch(ctx, p.ContainerID)
 		v := Live{Pair: p}
-		if !l.busy[p.RunnerID] && !l.denied[p.Repo] && !l.quiet(now) {
+		asked, known := l.busy[p.RunnerID]
+		if now.Sub(asked) >= busyCheck && !l.denied[p.Repo] && !l.quiet(now) {
 			state, err := l.gh.RunnerState(ctx, p.Repo, p.RunnerID)
 			switch {
 			case errors.As(err, new(RepoDenied)):
@@ -215,8 +222,13 @@ func (l *Loop) reconcile(ctx context.Context, pairs []Pair) ([]Live, error) {
 			case err != nil:
 				return nil, err
 			case state == RunnerBusy:
-				l.busy[p.RunnerID] = true
-				l.log.Info("job em andamento", "repo", p.Repo, "vaga", p.Slot)
+				l.busy[p.RunnerID] = now
+				delete(l.gone, p.RunnerID)
+				if !known {
+					l.log.Info("job em andamento", "repo", p.Repo, "vaga", p.Slot)
+				}
+			case state == RunnerIdle && known:
+				l.busy[p.RunnerID] = now // the job has just ended
 			case state == RunnerGone:
 				if l.gone[p.RunnerID].IsZero() {
 					l.gone[p.RunnerID] = now
@@ -226,7 +238,8 @@ func (l *Loop) reconcile(ctx context.Context, pairs []Pair) ([]Live, error) {
 			}
 		}
 		_, forgotten := l.gone[p.RunnerID]
-		v.Idle = !l.busy[p.RunnerID] && !forgotten
+		_, known = l.busy[p.RunnerID]
+		v.Idle = !known && !forgotten
 		live = append(live, v)
 	}
 	for id := range l.busy {
@@ -371,7 +384,7 @@ func (l *Loop) start(ctx context.Context, s Start) {
 
 // finish removes a pair. removed means the dispatcher chose to: an idle runner is not a crash.
 func (l *Loop) finish(ctx context.Context, p Pair, removed bool) {
-	known := l.busy[p.RunnerID]
+	_, known := l.busy[p.RunnerID]
 	if !known && !removed {
 		l.unsure[p.Project] = p.Repo
 	}
@@ -400,7 +413,7 @@ func (l *Loop) finish(ctx context.Context, p Pair, removed bool) {
 			case hadJob || known:
 				delete(l.crashes, p.Repo)
 				l.log.Info("job terminado", "repo", p.Repo, "vaga", p.Slot, "duração", ran, "em_uso", l.usage())
-			case p.ContainerID != "" && ran < fastExit:
+			case p.ContainerID != "" && !p.Started.IsZero() && ran < fastExit: // one that never started was counted by start
 				l.crashed(p.Repo, "o runner saiu sem pegar job", fmt.Errorf("durou %v; veja runner/logs", ran))
 			}
 		}
@@ -427,7 +440,7 @@ func (l *Loop) removeRunner(ctx context.Context, p Pair) error {
 		return err
 	}
 	if !deleted {
-		l.busy[p.RunnerID] = true
+		l.busy[p.RunnerID] = l.now()
 		return nil
 	}
 	l.finish(ctx, p, true)
@@ -459,12 +472,12 @@ func (l *Loop) removeIdle(ctx context.Context) {
 	}
 	jobs := 0
 	for _, p := range pairs {
-		if p.Running && !l.busy[p.RunnerID] && !l.quiet(l.now()) {
+		if _, known := l.busy[p.RunnerID]; p.Running && !known && !l.quiet(l.now()) {
 			if err := l.removeRunner(ctx, p); err != nil {
 				l.log.Warn("runner ocioso continua no ar", "repo", p.Repo, "vaga", p.Slot, "erro", err)
 			}
 		}
-		if p.Running && l.busy[p.RunnerID] {
+		if _, known := l.busy[p.RunnerID]; p.Running && known {
 			jobs++
 		}
 	}

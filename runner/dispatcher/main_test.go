@@ -46,6 +46,7 @@ func TestDownAsksWhenBusy(t *testing.T) {
 		"busy, end of file": {RunnerBusy, "", true, false},
 		"busy, no terminal": {RunnerBusy, "s\n", false, false},
 		"idle":              {RunnerIdle, "", false, true},
+		"gone, no terminal": {RunnerGone, "", false, false}, // may still be uploading its log
 	} {
 		r := newRig(t)
 		r.host.add("a", 1, 1, true)

@@ -81,6 +81,9 @@ func execute(command string) error {
 	}
 
 	if command == "status" {
+		if lock != nil {
+			lock.Close() // only a probe: a dispatcher may start meanwhile
+		}
 		pid := 0
 		var held lockHeld
 		if errors.As(lockErr, &held) {
@@ -176,8 +179,10 @@ func down(ctx context.Context, gh githubAPI, host dockerAPI, in io.Reader, inter
 		state, err := gh.RunnerState(ctx, p.Repo, p.RunnerID)
 		if err != nil {
 			fmt.Fprintf(out, "%s vaga %d: não sei se há um job (%v)\n", p.Repo, p.Slot, err)
-		} else if state != RunnerBusy {
+		} else if state == RunnerIdle {
 			continue
+		} else if state == RunnerGone {
+			fmt.Fprintf(out, "%s vaga %d: o GitHub não conhece mais o runner; o job pode estar terminando\n", p.Repo, p.Slot)
 		} else {
 			fmt.Fprintf(out, "%s vaga %d: job em andamento\n", p.Repo, p.Slot)
 		}
