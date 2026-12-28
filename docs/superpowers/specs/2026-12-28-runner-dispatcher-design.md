@@ -182,6 +182,15 @@ Um teste descartável, num repositório privado, porque o resto depende disto:
 
 Se 1 ou 2 falhar, usar o registro atual com token de 1 h, com nome único por runner e o ID obtido por esse nome depois do registro, e anotar a perda de segurança. Se 3 falhar, vale a alternativa acima. **Se 4 falhar, parar e rever o design**: a remoção de ociosos e o SIGTERM dependem dessa recusa.
 
+**Resultado (2026-12-28, Mac arm64 com a imagem x64 emulada):** os quatro passaram, com o token do `gh` (escopo `repo`). O token fine-grained não foi testado.
+
+1. JIT criado em repositório de conta pessoal, com `runner_group_id: 1`.
+2. O runner ficou ouvindo jobs com `--user runner`, sem o entrypoint da imagem e sem mudança no Dockerfile.
+3. `work_folder: /home/runner/work` é aceito: o workspace foi `/home/runner/work/<repo>/<repo>`.
+4. `DELETE` de um runner ocupado devolve **422**, e o job terminou com sucesso. Depois do job, o runner devolve 404.
+
+A configuração JIT não aparece no ambiente dos passos, mas um job consegue lê-la em `/proc` dos processos do runner. O dano é pequeno: ela vale só para aquele runner, que atende um job e deixa de existir.
+
 ## Testes
 
 - **Unidade, sem rede nem Docker** (`httptest` e um executor de comandos falso): ordem entre repositórios, máximo por repositório, desconto dos runners ociosos, divisão da memória, labels, slots, 304, recuo, recusa de repositório público e token ausente de log e de argumentos.
