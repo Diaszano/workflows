@@ -1,0 +1,16 @@
+# Serviço de usuário do systemd (Linux). Copie para ~/.config/systemd/user/, troque /CAMINHO e siga o README.
+[Unit]
+Description=Despachante de runners do GitHub Actions
+
+[Service]
+# O systemd não lê o seu shell: o docker, o gh e o go (ou o mise) precisam estar neste PATH
+Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+ExecStart=/CAMINHO/workflows/runner/run.sh
+# Só o despachante recebe o sinal: um comando docker pela metade termina
+KillMode=process
+TimeoutStopSec=180
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

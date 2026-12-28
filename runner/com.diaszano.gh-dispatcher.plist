@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Agente do launchd (macOS). Copie para ~/Library/LaunchAgents/, troque /CAMINHO e /Users/VOCE e siga o README. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.diaszano.gh-dispatcher</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>-c</string>
+    <!-- caffeinate: o Mac não dorme por inatividade enquanto o despachante roda -->
+    <string>/usr/bin/caffeinate -i -w $$ &amp; exec /CAMINHO/workflows/runner/run.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- O launchd não lê o seu shell: o docker, o gh e o go (ou o mise) precisam estar neste PATH -->
+    <key>PATH</key><string>/Users/VOCE/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key>
+  <dict><key>SuccessfulExit</key><false/></dict>
+  <key>ExitTimeOut</key><integer>180</integer>
+  <key>StandardErrorPath</key><string>/Users/VOCE/Library/Logs/gh-dispatcher.log</string>
+</dict>
+</plist>
