@@ -115,7 +115,9 @@ Limites:
 - A imagem é a do `myoung34/github-runner` (Ubuntu 24.04), não a imagem de runner do GitHub: `ImageOS` vem vazio e as ferramentas pré-instaladas diferem. Os workflows deste repositório instalam o que precisam pelo `mise`.
 - Dois hosts podem atender os mesmos repositórios, mas não se coordenam: os dois podem subir um runner para o mesmo job, e o que sobrar devolve a vaga em cerca de 20 s.
 - O runner só pega jobs com a máquina ligada e o Docker rodando. Um job que espera mais de 24 h na fila falha.
-- Testado em Mac arm64. Os serviços do `systemd` e do `launchd`, o Linux x64 e o KVM ainda não foram testados com o despachante.
+- Em Mac arm64 o x64 é emulado: compilar Go levou quase 5 vezes o tempo do nativo, e em uma de duas execuções de CI o compilador do Go quebrou com SIGSEGV (não se repetiu em 24 compilações isoladas; causa não confirmada). Aumente o `timeout-minutes` dos jobs ou deixe os pesados para um host x64.
+- Um build Android com o Gradle em `-Xmx4g` não coube nos 5,3 GB que cada runner recebe com 2 jobs em um Docker de 16 GB. Use `MAX_JOBS=1` nesse caso.
+- Testado com jobs reais em Mac arm64 (fila de dois repositórios, dois jobs por vez, despachante morto no meio dos jobs) e em Linux x64. Os serviços do `systemd` e do `launchd`, o KVM e um token fine-grained ainda não foram testados com o despachante.
 
 ## Padrão dos repositórios
 
